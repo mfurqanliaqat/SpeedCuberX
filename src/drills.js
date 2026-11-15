@@ -8,6 +8,7 @@ import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { movesHtml, glow, clockLoop } from './ui.js';
 import { now } from './gan.js';
+import { AlgGuide } from './guide.js';
 import { game } from './game.js';
 
 const tsOf = (e) => e.localTimestamp ?? now();
@@ -67,7 +68,7 @@ class DrillView {
 
   onMove(e) {
     const face = e.move[0], amount = e.direction ? 3 : 1;
-    this.view.turn(face, amount, this.getCube().toString());
+    this.view.turn(face, amount, this.getCube().toString(), { flash: this.flashMoves() });
     const t = this.guided, before = t?.mistakes ?? 0;
     this.handle(face, amount, e);
     if (t && t.mistakes > before) this.view.wrong();
@@ -75,13 +76,17 @@ class DrillView {
     this.pokeClock();
   }
 
+  /** Whether the 3D cube flashes the name of each turn made. */
+  flashMoves() { return true; }
+
   /** Move chips, undo hints, arrows and the wrong-turn glow for one tracker. */
   guide(tracker, alg, { hints = true } = {}) {
     this.guided = tracker;
     this.$('moves').innerHTML = tracker ? movesHtml(tracker, alg) : '';
     const fixes = tracker ? tracker.fixes() : [];
     this.$('fixes').textContent = hints && fixes.length ? `Undo first: ${fixes.join(' ')}` : '';
-    this.view.setHint(tracker && hints ? fixes[0] || tracker.remaining() || null : null);
+    // An AlgGuide names turns as the cube is held; its hint() is in the cube's own faces.
+    this.view.setHint(tracker && hints ? (tracker.hint ? tracker.hint() : fixes[0] || tracker.remaining()) || null : null);
     if (this.active) glow.update(tracker, fixes.length > 0);
   }
 
@@ -287,6 +292,10 @@ export class MuscleDrill extends DrillView {
 /**
  * Algorithm training: the solver sets up a random OLL / PLL case (with a
  * random U turn), then times the algorithm. Times are kept per case.
+ *
+ * With the guide on (the default for cases not yet marked learned) the
+ * algorithm is taught instead: arrows walk through it move by move, untimed,
+ * and the same case comes back until you skip it.
  */
 export class AlgDrill extends DrillView {
   constructor(el, opts) {
@@ -305,6 +314,12 @@ export class AlgDrill extends DrillView {
     return picked.length ? picked : all;
   }
 
+  /** Guide on or off: your own choice once made, otherwise on until the case is marked learned. */
+  guideOn() { return this.opts.guide ?? !learned.all().has(this.case.id); }
+
+  // The cube's own face names would only confuse while an algorithm is taught.
+  flashMoves() { return this.phase !== 'guided'; }
+
   nextCase(same = false) {
     const pool = this.pool();
     if (!same) {
@@ -312,6 +327,7 @@ export class AlgDrill extends DrillView {
       this.case = (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
       this.auf = Math.floor(Math.random() * 4);
     }
+    if (this.guideOn()) this.auf = 0; // taught exactly as in the diagram, no U turn first
     // Algorithms are written yellow-on-top; GAN reports white on U, so wrap in z2.
     this.target = new Cube().apply(`z2 ${invertAlg(this.case.alg)} ${'U '.repeat(this.auf)}z2`).toString();
     this.phase = 'preparing';
@@ -329,8 +345,10 @@ export class AlgDrill extends DrillView {
   }
 
   toReady() {
-    this.phase = 'ready';
-    this.view.orient('yellow-top');
+    if (this.guideOn()) {
+      this.phase = 'guided';
+      this.algGuide = new AlgGuide(this.case.alg);
+    } else this.phase = 'ready';
     this.render();
   }
 
@@ -338,11 +356,25 @@ export class AlgDrill extends DrillView {
     if (act === 'skip') this.nextCase();
     if (act === 'retry') this.nextCase(true);
     if (act === 'toggle-alg') { this.opts.showAlg = !this.opts.showAlg; drills.set('alg-opts', this.opts); }
+    if (act === 'toggle-guide') {
+      this.opts.guide = !this.guideOn();
+      drills.set('alg-opts', this.opts);
+      if (this.phase !== 'running') this.nextCase(true);
+    }
     this.render();
   }
 
   sideClick(e) {
     const sec = e.target.closest('[data-section]')?.dataset.section;
+    const picked = e.target.closest('[data-case]')?.dataset.case;
+    if (picked) { // practise this case next
+      if (this.phase === 'running' || picked === this.case.id) return;
+      this.case = this.pool().find((a) => a.id === picked);
+      this.auf = Math.floor(Math.random() * 4);
+      this.result = null;
+      this.nextCase(true);
+      return this.render();
+    }
     if (sec != null) {
       const i = +sec, s = new Set(this.opts.sections);
       s.has(i) ? s.size > 1 && s.delete(i) : s.add(i);
@@ -359,6 +391,15 @@ export class AlgDrill extends DrillView {
     if (this.phase === 'setup') {
       this.tracker.push(face, amount);
       if (cube.toString() === this.target) this.toReady();
+      return;
+    }
+    if (this.phase === 'guided') {
+      const g = this.algGuide, p = cube.phases('U');
+      g.push(face, amount);
+      if (g.done() || (this.case.kind === 'pll' ? p.solved : p.oll)) {
+        this.result = { name: this.case.name, guided: true, mistakes: g.mistakes };
+        this.nextCase(true); // same case again: repetition is how it sticks
+      }
       return;
     }
     if (this.phase === 'ready') {
@@ -386,34 +427,50 @@ export class AlgDrill extends DrillView {
 
   tick() {
     if (this.phase === 'running') this.setClock(fmt(now() - this.startT));
-    else this.setClock(this.phase === 'ready' ? '0.00' : this.result ? fmt(this.result.time) : '0.00', this.phase === 'ready' ? 'ready' : '');
+    else this.setClock(this.phase === 'ready' || !this.result?.time ? '0.00' : fmt(this.result.time), this.phase === 'ready' ? 'ready' : '');
   }
 
   render() {
     if (!this.started) return;
-    const c = this.case, solving = this.phase === 'ready' || this.phase === 'running';
-    this.view.orient(solving ? 'yellow-top' : 'white-top');
+    const c = this.case, r = this.result, solving = this.phase === 'ready' || this.phase === 'running';
+    this.view.orient(this.phase === 'guided' ? this.algGuide.basis() : solving ? 'yellow-top' : 'white-top');
+    const guidedResult = r?.guided
+      && `${r.name} done${r.mistakes ? ` with ${r.mistakes} wrong turn${r.mistakes > 1 ? 's' : ''}` : ' without a wrong turn'}.`;
     if (this.phase === 'preparing') {
       this.$('label').textContent = 'Setting up the next case…';
       this.guide(null, '');
-      this.setStatus(this.result ? `${this.result.name} in ${fmt(this.result.time)}` : 'Working out the setup moves…');
+      this.setStatus(guidedResult || (r ? `${r.name} in ${fmt(r.time)}` : 'Working out the setup moves…'));
     } else if (this.phase === 'setup') {
       this.$('label').textContent = 'Set up the case · white on top, green in front';
       this.guide(this.tracker, this.setup);
-      this.setStatus(this.result ? `${this.result.name} in ${fmt(this.result.time)} · ${this.result.moves} moves. Next case:` : 'Follow the setup moves.');
+      this.setStatus(guidedResult ? `${guidedResult} Set it up and do it again${r.mistakes ? '' : ', or turn the guide off to time it'}.`
+        : r ? `${r.name} in ${fmt(r.time)} · ${r.moves} moves. Next case:` : 'Follow the setup moves.');
+    } else if (this.phase === 'guided') {
+      const g = this.algGuide, turn = g.wholeCube();
+      // Nothing turned yet (leading rotations don't count): say how to hold the case.
+      const start = g.steps.slice(0, g.index).every((st) => st.kind === 'rotation'), note = c.note ? `${c.note} ` : '';
+      this.$('label').textContent = `${c.name} · yellow on top, green in front · follow the arrows`;
+      this.guide(g, c.alg);
+      this.setStatus(g.stack.length ? 'That was a different turn: undo it, then carry on.'
+        : turn ? `${start ? note : ''}Turn the whole cube like the picture (${turn}), then follow the arrow.`
+          : start ? `${note}Turn yellow to the top, then follow the arrows.`
+            : 'Say each move as you make it. Slow is fine.');
     } else {
       this.$('label').textContent = `${c.name} · turn yellow to the top, green in front`;
       this.guide(null, '');
       this.$('moves').innerHTML = this.opts.showAlg ? c.alg.split(' ').map((m) => `<span>${m}</span>`).join('') : '<span class="done">Algorithm hidden</span>';
       this.setStatus(this.phase === 'ready' ? 'Recognise the case, then go. The timer starts on your first turn. You may need a U turn first.' : 'Go!');
     }
-    this.buttons([['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'], ['retry', 'Set up again'], ['skip', 'Skip case']]);
+    const guided = this.guideOn();
+    this.buttons([['toggle-guide', guided ? 'Guide: on' : 'Guide me'],
+      ...(guided ? [] : [['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm']]),
+      ['retry', 'Set up again'], ['skip', 'Skip case']]);
 
     const times = drills.get('alg-times', {}), done = learned.all();
     const row = (a) => {
       const t = times[a.id] || [];
       const avg = t.length ? t.reduce((x, y) => x + y, 0) / t.length : null;
-      return `<li class="${a.id === c.id ? 'on' : ''}">${llSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
+      return `<li class="${a.id === c.id ? 'on' : ''}" data-case="${a.id}" title="Practise this case">${llSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
         <b>${a.name}</b><span>${avg != null ? `avg ${fmt(avg)} · ${t.length}×` : 'new'}${done.has(a.id) ? ' · learned' : ''}</span></li>`;
     };
     this.$('side').innerHTML = `
