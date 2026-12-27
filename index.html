@@ -12,27 +12,28 @@
     <div class="side-top"><div class="brand">SpeedCuber<span>X</span></div></div>
     <button class="player" id="player" data-view="achievements" title="Your level and badges"></button>
     <nav class="side-nav">
-      <div class="nav-group">Practice</div>
-      <button data-view="reverse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Reverse moves</button>
-      <button data-view="muscle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a2 2 0 1 1 4 0v4"/><path d="M11 10V5a2 2 0 1 1 4 0v5"/><path d="M15 10V7a2 2 0 1 1 4 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3 13a2 2 0 0 1 3.4-2L7 12"/></svg>Muscle training</button>
-      <button data-view="algs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17.5 2.5 2.5 4.5-5"/></svg>Algorithm training</button>
+      <div class="nav-group">Solve</div>
+      <button data-view="cfop" data-train="full"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2h5"/></svg>Full solve</button>
       <div class="nav-flyout" id="cfop-menu">
-        <button data-view="cfop" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg><span>CFOP<small id="cfop-current"></small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-        <div class="flyout" role="menu" aria-label="CFOP training">
-          <div class="flyout-head">CFOP<small>Solve the whole cube, or train one step</small></div>
-          <button role="menuitem" data-view="cfop" data-train="full"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2h5"/></svg>Full solve</button>
+        <button data-view="cfop" data-steps aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></svg><span>CFOP steps<small id="cfop-current"></small></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <div class="flyout" role="menu" aria-label="CFOP steps">
+          <div class="flyout-head">CFOP steps<small>Train one step of the solve</small></div>
           <button role="menuitem" data-view="cfop" data-train="cross"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Cross</button>
           <button role="menuitem" data-view="cfop" data-train="f2l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="1.5"/><path d="M3 16h18"/><path d="M7 7h10" opacity=".45"/></svg>F2L</button>
           <button role="menuitem" data-view="cfop" data-train="oll"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" opacity=".5"/></svg>OLL</button>
           <button role="menuitem" data-view="cfop" data-train="pll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg>PLL</button>
         </div>
       </div>
+      <div class="nav-group">Drills</div>
+      <button data-view="reverse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Reverse moves</button>
+      <button data-view="muscle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a2 2 0 1 1 4 0v4"/><path d="M11 10V5a2 2 0 1 1 4 0v5"/><path d="M15 10V7a2 2 0 1 1 4 0v6a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3 13a2 2 0 0 1 3.4-2L7 12"/></svg>Muscle training</button>
+      <button data-view="algs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14 17.5 2.5 2.5 4.5-5"/></svg>Algorithm training</button>
+      <button data-view="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Learn</button>
       <div class="nav-group">Progress</div>
       <button data-view="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/></svg>History</button>
       <button data-view="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3a3 3 0 0 1-3 4M7 5H4a3 3 0 0 0 3 4"/></svg>Achievements</button>
-      <button data-view="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Learn</button>
     </nav>
-    <div class="side-bottom">
+    <div class="side-bottom offline">
       <span class="pill" id="conn-pill"><i></i><span id="conn-text">Not connected</span></span>
       <div class="side-actions">
         <button id="connect-btn" class="btn primary">Connect cube</button>
@@ -40,7 +41,7 @@
       </div>
       <div class="side-actions">
         <button class="btn small" id="solved-btn" title="Use when your real cube is solved but the app shows it scrambled">My cube is solved</button>
-        <button id="settings-btn" class="btn icon" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4z"/></svg></button>
+        <button id="settings-btn" class="btn icon" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4z"/></svg><span>Preferences</span></button>
       </div>
     </div>
   </aside>
