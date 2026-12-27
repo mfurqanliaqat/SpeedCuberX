@@ -435,21 +435,44 @@ table.solves { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 
 /* ---------- Learn ---------- */
 .learn-layout { display: grid; grid-template-columns: 1fr 350px; gap: 20px; padding: 18px; align-items: start; }
-.roadmap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
-.roadmap .goal { font: 900 22px var(--display); margin-bottom: 6px; }
-.roadmap ul { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
-.roadmap li + li { margin-top: 6px; }
-.roadmap .card.here { background: var(--green-soft); border-color: var(--green); }
-.alg-section { margin-bottom: 22px; }
-.alg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.alg { display: flex; flex-direction: column; gap: 8px; border-bottom-width: 4px; }
-.alg .ll { width: 96px; align-self: center; }
-.alg .name { font: 800 16px var(--display); display: flex; align-items: center; gap: 8px; }
-.alg .name label { margin-left: auto; font: 700 12px var(--body); color: var(--text-secondary); display: flex; gap: 4px; align-items: center; }
-.alg .name input { accent-color: var(--green); }
-.alg code { font: 800 14px var(--body); color: var(--text-primary); user-select: text; }
-.alg .note { font-size: 13px; color: var(--text-muted); }
-.alg.learned { background: var(--green-soft); border-color: var(--green); }
+.learn-main { padding-right: 4px; }
+.page-head { margin: 4px 0 16px; }
+.page-head h1 { margin: 0; font-size: 28px; }
+.page-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 14px; }
+/* The path: four goals on a line, with the tips for the picked one. */
+.path { margin-bottom: 26px; padding: 18px; }
+.path-steps { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.path-steps::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 19px; height: 4px; border-radius: 2px; background: var(--line); }
+.path-steps button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 4px 10px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); cursor: pointer; }
+.path-steps i { width: 42px; height: 42px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-3); border: 3px solid var(--line); color: var(--text-muted); font: 900 17px var(--display); font-style: normal; }
+.path-steps b { font: 800 16px var(--display); color: var(--text-secondary); }
+.path-steps small { font: 700 12px var(--body); }
+.path-steps .done i { background: var(--green); border-color: var(--green); color: #fff; }
+.path-steps .here i { background: var(--gold); border-color: var(--gold); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 25%, transparent); }
+.path-steps .here b { color: var(--text-primary); }
+.path-steps .here small { color: var(--gold); }
+.path-steps .open { border-bottom-color: var(--blue); }
+.path-tips { margin: 16px 0 0; padding: 14px 16px 14px 34px; border-radius: 14px; background: var(--bg); color: var(--text-secondary); font-size: 14px; }
+.path-tips li + li { margin-top: 6px; }
+.alg-section { margin-bottom: 26px; }
+.alg-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.alg-head h3 { margin: 0; font: 800 18px var(--display); }
+.alg-head h3 small { display: block; font: 700 13px var(--body); color: var(--text-muted); }
+.alg-head .xp-bar { flex: 1; max-width: 220px; margin: 0 0 0 auto; }
+.alg-head .xp-bar i { background: var(--green); }
+.alg-head span { font: 800 13px var(--display); color: var(--text-muted); white-space: nowrap; }
+.alg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.alg { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-bottom-width: 4px; cursor: pointer; }
+.alg:hover { background: var(--surface-2); }
+.alg.on { border-color: var(--blue-line); background: var(--blue-soft); }
+.alg .ll { width: 64px; flex: none; }
+.alg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.alg-text b { font: 800 16px var(--display); }
+.alg code { font: 800 13px var(--body); color: var(--text-primary); user-select: text; overflow-wrap: anywhere; }
+.alg .note { font-size: 12px; color: var(--text-muted); }
+.tick { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: none; color: transparent; font: 900 15px var(--display); cursor: pointer; }
+.tick:hover { border-color: var(--green); color: var(--green); }
+.alg.learned .tick { background: var(--green); border-color: var(--green); color: #fff; }
 .demo { position: sticky; top: 18px; }
 .demo .stage { height: 300px; position: relative; }
 .demo code { display: block; margin-top: 10px; font: 800 15px var(--body); }
@@ -530,7 +553,6 @@ dialog input[name=mac] { font-family: var(--display); font-weight: 800; user-sel
   .timer-layout, .drill-layout, .history-layout, .learn-layout { grid-template-columns: 1fr; height: auto; }
   .timer-layout > *, .drill-layout > *, .history-layout > *, .learn-layout > * { overflow: visible; }
   .cube-stage { min-height: 360px; }
-  .roadmap { grid-template-columns: repeat(2, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
