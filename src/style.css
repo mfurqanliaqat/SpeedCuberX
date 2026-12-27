@@ -224,10 +224,18 @@ main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: colum
 .case-list li { cursor: pointer; }
 .case-list li.on { background: var(--blue-soft); border-color: var(--blue-line); }
 .case-list .ll { width: 56px; }
-.set-pick { display: grid; grid-template-columns: 38px 1fr 1fr; align-items: center; gap: 0 6px; }
-.set-pick .row-check { white-space: nowrap; }
-.set-pick b { width: 38px; font: 800 12px var(--display); color: var(--text-muted); text-transform: uppercase; }
-.set-pick i { font: 700 12px var(--body); font-style: normal; color: var(--text-muted); }
+.set-card h3 { margin-bottom: 4px; }
+.set-pick { padding: 10px 0; border-bottom: 2px solid var(--line); }
+.set-pick h4 { margin: 0 0 8px; font: 800 12px var(--display); color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Chip you switch on or off: <button class="chip-pick [on]">Label<i>count</i></button> */
+.chip-pick { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--line); border-bottom-width: 4px; background: var(--bg); color: var(--text-secondary); font: 800 13px var(--display); cursor: pointer; }
+.chip-pick i { font: 700 12px var(--body); font-style: normal; color: var(--text-muted); }
+.chip-pick:hover { background: var(--surface-2); }
+.chip-pick.on { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue); }
+.chip-pick.on i { color: var(--blue); }
+.chip-pick.go { color: var(--blue); }
+.set-card .set-row { padding: 12px 0 0; font-size: 14px; }
 .case-list b { font: 800 13px var(--display); }
 .case-list span { font-size: 11px; color: var(--text-muted); text-align: center; }
 

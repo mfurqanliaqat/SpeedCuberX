@@ -448,6 +448,8 @@ export class AlgDrill extends DrillView {
   }
 
   sideClick(e) {
+    const open = e.target.closest('[data-open-step]')?.dataset.openStep;
+    if (open) return this.el.dispatchEvent(new CustomEvent('open-step', { detail: open, bubbles: true }));
     const sec = e.target.closest('[data-set]')?.dataset.set;
     const picked = e.target.closest('[data-case]')?.dataset.case;
     if (picked) { // practise this case next
@@ -569,10 +571,11 @@ export class AlgDrill extends DrillView {
         <b>${a.name}</b><span>${avg != null ? `avg ${fmt(avg)} · ${t.length}×` : 'new'}${done.has(a.id) ? ' · learned' : ''}</span></li>`;
     };
     this.$('side').innerHTML = `
-      <div class="card"><h3>Practise</h3>
-        ${METHODS[0].steps.filter((st) => st.sets.length).map((st) => `<div class="set-pick"><b>${st.name}</b>${st.sets.map((x) =>
-          `<label class="row-check"><input type="checkbox" data-set="${x.id}" ${this.opts.sets.includes(x.id) ? 'checked' : ''}/> ${x.title} <i>${casesOf(x).length}</i></label>`).join('')}</div>`).join('')}
-        <label class="row-check"><input type="checkbox" data-learned ${this.opts.learnedOnly ? 'checked' : ''}/> Only cases marked learned</label>
+      <div class="card set-card"><h3>What to train</h3>
+        ${METHODS[0].steps.map((st) => `<div class="set-pick"><h4>${st.name}</h4><div class="chips">${st.sets.length
+          ? st.sets.map((x) => `<button type="button" class="chip-pick ${this.opts.sets.includes(x.id) ? 'on' : ''}" data-set="${x.id}" aria-pressed="${this.opts.sets.includes(x.id)}">${st.sets.length > 1 ? x.title.replace(` ${st.name}`, '') : 'All cases'}<i>${casesOf(x).length}</i></button>`).join('')
+          : `<button type="button" class="chip-pick go" data-open-step="${st.train}">Timed ${st.name.toLowerCase()} ›</button>`}</div></div>`).join('')}
+        <label class="set-row"><span>Only cases I marked learned</span><input type="checkbox" class="switch" data-learned ${this.opts.learnedOnly ? 'checked' : ''}/></label>
       </div>
       <div class="card recent-card"><h3>Cases</h3><ul class="case-list">${this.pool().map(row).join('')}</ul></div>`;
   }
