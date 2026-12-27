@@ -52,8 +52,8 @@
       <form class="settings" autocomplete="off">
         <h1>Settings</h1>
 
-        <div class="card">
-          <h3>Choose side</h3>
+        <section class="set-section">
+          <h2>Choose side</h2>
           <p class="muted">Pick the colour you hold on top, then the colour facing you. Scramble and setup moves are shown for this hold.</p>
           <div class="side-pick">
             <div class="side-preview" id="hold-preview"></div>
@@ -63,54 +63,47 @@
               <p class="muted" id="hold-text"></p>
             </div>
           </div>
-          <label class="row-check"><input type="checkbox" name="holdFlip" /> Turn the cube over for solving, so the cross is on the bottom</label>
-        </div>
+          <label class="set-row"><span>Turn the cube over for solving<small>So the cross is on the bottom</small></span><input type="checkbox" class="switch" name="holdFlip" /></label>
+        </section>
 
-        <div class="card">
-          <h3>Solving</h3>
-          <label class="row-check"><input type="checkbox" name="inspection" /> 15 seconds to inspect the cube before each solve (competition rules)</label>
-        </div>
+        <section class="set-section">
+          <h2>Solving</h2>
+          <label class="set-row"><span>Inspection time<small>15 seconds to look at the cube before each solve, as in competitions</small></span><input type="checkbox" class="switch" name="inspection" /></label>
+        </section>
 
-        <div class="card">
-          <h3>Your cube</h3>
-          <label class="row-check"><input type="checkbox" name="autoConnect" /> Connect to the cube when the app opens</label>
-          <div class="set-row">
-            <span class="muted">Switching to another cube, or trouble connecting?</span>
-            <button type="button" class="btn small" id="forget-mac-btn">Forget my cube</button>
-          </div>
-        </div>
+        <section class="set-section">
+          <h2>Your cube</h2>
+          <label class="set-row"><span>Connect when the app opens</span><input type="checkbox" class="switch" name="autoConnect" /></label>
+          <div class="set-row"><span>Forget my cube<small>For switching to another cube, or when connecting gives trouble</small></span>
+            <button type="button" class="btn small" id="forget-mac-btn">Forget my cube</button></div>
+        </section>
 
-        <div class="card">
-          <h3>Look</h3>
-          <div class="set-row">
-            <span>Theme</span>
-            <div class="seg">
-              <button type="button" data-theme="system">Same as macOS</button>
-              <button type="button" data-theme="light">Light</button>
-              <button type="button" data-theme="dark">Dark</button>
-            </div>
-          </div>
-        </div>
+        <section class="set-section">
+          <h2>Appearance</h2>
+          <label class="set-field"><span>Dark mode</span>
+            <select class="select" name="theme">
+              <option value="system">Same as macOS</option>
+              <option value="light">Off</option>
+              <option value="dark">On</option>
+            </select>
+          </label>
+        </section>
 
-        <div class="card">
-          <h3>Your solves</h3>
-          <div class="set-row">
-            <span class="muted">Save a copy of your solves, or bring them in from another Mac.</span>
+        <section class="set-section">
+          <h2>Your solves</h2>
+          <div class="set-row"><span>Export and import<small>Save a copy of your solves, or bring them in from another Mac</small></span>
             <span class="set-btns">
               <button type="button" class="btn small" id="export-btn">Export solves</button>
               <button type="button" class="btn small" id="import-btn">Import solves</button>
-            </span>
-          </div>
-        </div>
+            </span></div>
+        </section>
 
-        <div class="card" id="update-box" hidden>
-          <h3>Updates</h3>
-          <label class="row-check"><input type="checkbox" name="autoUpdate" /> Keep SpeedCuberX up to date automatically</label>
-          <div class="set-row">
-            <span class="muted" id="update-status"></span>
-            <button type="button" class="btn small" id="update-btn">Check for updates</button>
-          </div>
-        </div>
+        <section class="set-section" id="update-box" hidden>
+          <h2>Updates</h2>
+          <label class="set-row"><span>Update automatically<small>Looks for a new version when the app opens and installs it when you close it</small></span><input type="checkbox" class="switch" name="autoUpdate" /></label>
+          <div class="set-row"><span class="muted" id="update-status"></span>
+            <button type="button" class="btn small" id="update-btn">Check for updates</button></div>
+        </section>
       </form>
     </section>
   </main>
