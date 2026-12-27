@@ -342,6 +342,19 @@ export class AlgDrill extends DrillView {
     this.nextCase();
   }
 
+  /** Practise one chosen case (from the Learn page) instead of a random one. */
+  practise(id) {
+    if (this.phase === 'running') return;
+    const step = SECTIONS.findIndex((s) => s.algs.some((a) => a.id === id));
+    if (step < 0) return;
+    this.case = { ...SECTIONS[step].algs.find((a) => a.id === id), kind: SECTIONS[step].kind, step };
+    this.auf = 0;
+    this.result = null;
+    this.notice = null;
+    this.nextCase(true);
+    this.render();
+  }
+
   pool() {
     const done = learned.all();
     const all = this.opts.sections.flatMap((i) => SECTIONS[i].algs.map((a) => ({ ...a, kind: SECTIONS[i].kind, step: i })));

@@ -10,7 +10,7 @@ const ALL = SECTIONS.flatMap((s) => s.algs.map((a) => ({ ...a, kind: s.kind })))
 const caseOf = (alg) => new Cube().apply(invertAlg(alg)).toString();
 
 export class LearnTab {
-  constructor(el, { getSolves }) {
+  constructor(el, { getSolves, practise }) {
     this.el = el;
     this.getSolves = getSolves;
     el.innerHTML = `
@@ -28,12 +28,14 @@ export class LearnTab {
             <button class="btn small" id="demo-reset" disabled>Reset</button>
           </div>
           <code id="demo-alg" class="muted">Pick a case to watch it.</code>
+          <button class="btn primary" id="demo-practise" disabled>Practise on my cube</button>
         </div>
       </div>`;
     this.$ = (id) => el.querySelector('#' + id);
     this.view = new CubeView(this.$('demo-stage'), { scheme: LL_SCHEME, speed: 260 });
     this.$('demo-play').onclick = () => this.play();
     this.$('demo-reset').onclick = () => this.pick(this.current);
+    this.$('demo-practise').onclick = () => { clearTimeout(this.timer); practise(this.current.id); };
     el.addEventListener('click', (e) => {
       const card = e.target.closest('[data-alg]');
       if (!card) return;
@@ -93,7 +95,7 @@ export class LearnTab {
     this.model = new Cube(caseOf(a.alg));
     this.view.setState(this.model.toString());
     this.$('demo-title').textContent = a.name;
-    this.$('demo-play').disabled = this.$('demo-reset').disabled = false;
+    this.$('demo-play').disabled = this.$('demo-reset').disabled = this.$('demo-practise').disabled = false;
     this.renderAlg();
   }
 

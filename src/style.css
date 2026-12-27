@@ -477,6 +477,7 @@ table.solves { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 .demo .stage { height: 300px; position: relative; }
 .demo code { display: block; margin-top: 10px; font: 800 15px var(--body); }
 .demo code span.on { color: var(--blue); }
+#demo-practise { width: 100%; margin-top: 14px; }
 
 /* ---------- Achievements ---------- */
 .trophy-room { padding: 26px; max-width: 1100px; margin: 0 auto; }
