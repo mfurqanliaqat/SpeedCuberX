@@ -39,17 +39,16 @@ export class SettingsTab {
     this.form.addEventListener('submit', (e) => e.preventDefault());
     this.form.addEventListener('change', (e) => {
       if (e.target.type === 'checkbox') this.set({ [e.target.name]: e.target.checked });
+      else if (e.target.name === 'theme') this.set({ theme: e.target.value });
+      this.render();
     });
     el.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-top], button[data-front], button[data-theme]');
+      const b = e.target.closest('button[data-top], button[data-front]');
       if (!b || b.disabled) return;
       const s = this.get();
-      if (b.dataset.theme) this.set({ theme: b.dataset.theme });
-      else {
-        // A new top keeps the front where it can; otherwise the nearest side that fits.
-        const next = validHold(b.dataset.top || s.holdTop, b.dataset.front || s.holdFront);
-        this.set({ holdTop: next.top, holdFront: next.front });
-      }
+      // A new top keeps the front where it can; otherwise the nearest side that fits.
+      const next = validHold(b.dataset.top || s.holdTop, b.dataset.front || s.holdFront);
+      this.set({ holdTop: next.top, holdFront: next.front });
       this.render();
     });
   }
@@ -66,6 +65,6 @@ export class SettingsTab {
     const solving = s.holdFlip ? OPPOSITE[s.holdTop] : s.holdTop;
     $('hold-text').textContent = `Scrambling: ${COLOUR[s.holdTop]} on top, ${COLOUR[s.holdFront]} in front. `
       + `Solving: ${COLOUR[solving]} on top${s.holdFlip ? `, so ${COLOUR[s.holdTop]} is on the bottom` : ''}.`;
-    for (const b of this.el.querySelectorAll('button[data-theme]')) b.classList.toggle('on', b.dataset.theme === s.theme);
+    this.form.theme.value = s.theme;
   }
 }
