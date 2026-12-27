@@ -24,7 +24,7 @@ export async function initUpdates(auto) {
     btn.textContent = state === 'ready' ? 'Restart to update' : 'Check for updates';
     btn.disabled = state === 'checking' || state === 'downloading';
     gear.classList.toggle('has-update', state === 'ready');
-    gear.title = state === 'ready' ? `Settings · version ${s.version} is ready` : 'Settings';
+    gear.title = state === 'ready' ? `Preferences · version ${s.version} is ready` : 'Preferences';
   };
   box.hidden = false;
   native.onUpdateStatus(show);

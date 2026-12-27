@@ -40,7 +40,7 @@
       </div>
       <div class="side-actions">
         <button class="btn small" id="solved-btn" title="Use when your real cube is solved but the app shows it scrambled">My cube is solved</button>
-        <button id="settings-btn" class="btn icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4z"/></svg></button>
+        <button id="settings-btn" class="btn icon" title="Preferences" aria-label="Preferences"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4z"/></svg></button>
       </div>
     </div>
   </aside>
@@ -55,10 +55,11 @@
     <section id="tab-achievements" class="tab"></section>
     <section id="tab-settings" class="tab">
       <form class="settings" autocomplete="off">
-        <h1>Settings</h1>
+        <h1>Preferences</h1>
 
         <section class="set-section">
-          <h2>Choose side</h2>
+          <h2>My Cube</h2>
+          <h3>Choose side</h3>
           <p class="muted">Pick the colour you hold on top, then the colour facing you. Scramble and setup moves are shown for this hold.</p>
           <div class="side-pick">
             <div class="side-preview" id="hold-preview"></div>
@@ -69,6 +70,9 @@
             </div>
           </div>
           <label class="set-row"><span>Turn the cube over for solving<small>So the cross is on the bottom</small></span><input type="checkbox" class="switch" name="holdFlip" /></label>
+          <label class="set-row"><span>Connect when the app opens</span><input type="checkbox" class="switch" name="autoConnect" /></label>
+          <div class="set-row"><span>Forget my cube<small>For switching to another cube, or when connecting gives trouble</small></span>
+            <button type="button" class="btn small" id="forget-mac-btn">Forget my cube</button></div>
         </section>
 
         <section class="set-section">
@@ -76,12 +80,6 @@
           <label class="set-row"><span>Inspection time<small>15 seconds to look at the cube before each solve, as in competitions</small></span><input type="checkbox" class="switch" name="inspection" /></label>
         </section>
 
-        <section class="set-section">
-          <h2>My Cube</h2>
-          <label class="set-row"><span>Connect when the app opens</span><input type="checkbox" class="switch" name="autoConnect" /></label>
-          <div class="set-row"><span>Forget my cube<small>For switching to another cube, or when connecting gives trouble</small></span>
-            <button type="button" class="btn small" id="forget-mac-btn">Forget my cube</button></div>
-        </section>
 
         <section class="set-section">
           <h2>Appearance</h2>
