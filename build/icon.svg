@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- SpeedCuber356 app icon: the yellow cross of the last layer on the app's green.
+       Rebuild build/icon.icns with: npm run icon -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6fdc1a"/>
+      <stop offset="1" stop-color="#4fbd00"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#4a9400"/>
+  <rect x="100" y="100" width="824" height="792" rx="186" fill="url(#g)"/>
+  <rect x="220" y="219" width="176" height="176" rx="38" fill="#d6d6d6"/>
+  <rect x="220" y="203" width="176" height="176" rx="38" fill="#ffffff"/>
+  <rect x="424" y="219" width="176" height="176" rx="38" fill="#e5a400"/>
+  <rect x="424" y="203" width="176" height="176" rx="38" fill="#ffc800"/>
+  <rect x="628" y="219" width="176" height="176" rx="38" fill="#d6d6d6"/>
+  <rect x="628" y="203" width="176" height="176" rx="38" fill="#ffffff"/>
+  <rect x="220" y="423" width="176" height="176" rx="38" fill="#e5a400"/>
+  <rect x="220" y="407" width="176" height="176" rx="38" fill="#ffc800"/>
+  <rect x="424" y="423" width="176" height="176" rx="38" fill="#e5a400"/>
+  <rect x="424" y="407" width="176" height="176" rx="38" fill="#ffc800"/>
+  <rect x="628" y="423" width="176" height="176" rx="38" fill="#e5a400"/>
+  <rect x="628" y="407" width="176" height="176" rx="38" fill="#ffc800"/>
+  <rect x="220" y="627" width="176" height="176" rx="38" fill="#d6d6d6"/>
+  <rect x="220" y="611" width="176" height="176" rx="38" fill="#ffffff"/>
+  <rect x="424" y="627" width="176" height="176" rx="38" fill="#e5a400"/>
+  <rect x="424" y="611" width="176" height="176" rx="38" fill="#ffc800"/>
+  <rect x="628" y="627" width="176" height="176" rx="38" fill="#d6d6d6"/>
+  <rect x="628" y="611" width="176" height="176" rx="38" fill="#ffffff"/>
+</svg>

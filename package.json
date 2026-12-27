@@ -11,6 +11,7 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --mac --dir",
+    "icon": "sh scripts/icon.sh",
     "test": "node test/cube.test.js"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
       "package.json"
     ],
     "mac": {
+      "icon": "build/icon.icns",
       "category": "public.app-category.education",
       "target": "dir",
       "identity": null,
