@@ -172,8 +172,8 @@ const historyTab = new HistoryTab($('#tab-history'), {
   remove: (id) => { solves.remove(id); list = solves.all(); timer.render(); },
 });
 const learn = new LearnTab($('#tab-learn'), {
-  getSolves: () => list,
-  practise: (id) => { showView('algs'); drillViews.algs.practise(id); },
+  practise: (id, setId) => { showView('algs'); drillViews.algs.practise(id, setId); },
+  train: (step) => showView('cfop', step),
 });
 const achievements = new AchievementsTab($('#tab-achievements'));
 

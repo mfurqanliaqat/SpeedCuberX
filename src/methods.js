@@ -15,29 +15,53 @@ export const METHODS = [
     id: 'cfop',
     name: 'CFOP',
     steps: [
-      { id: 'cross', name: 'Cross', about: 'Four white edges around the white centre, each matching its side.', sets: [] },
+      {
+        id: 'cross', name: 'Cross', about: 'Four white edges around the white centre, each matching its side.',
+        tips: [
+          'Build the cross on the bottom. You stop flipping the cube to look for pieces.',
+          'There is nothing to memorise here: find a white edge, turn it to its side colour, then down.',
+          'Later, plan all four edges during inspection and do them without stopping (aim for 8 moves or fewer).',
+        ],
+        train: 'cross', sets: [],
+      },
       {
         id: 'f2l', name: 'F2L', about: 'First two layers: pair a corner with its edge and put both in their slot.',
+        tips: [
+          'Start with the first four cases. Everything else is: get the pieces to the top, make one of those four.',
+          'Try to see why each case works, more than its letters. Most people solve F2L by feel.',
+          'Each case is shown for the front-right slot, white on the bottom.',
+        ],
+        train: 'f2l',
         sets: [{ id: 'f2l-full', title: 'F2L', level: 'full', kind: 'f2l', goal: 'f2l', groups: F2L_FULL }],
       },
       {
         id: 'oll', name: 'OLL', about: 'Turn every piece of the last layer so the top is all yellow.',
+        tips: [
+          '2-look does it in two short steps with 10 algorithms: first a yellow cross, then the whole face.',
+          'Full OLL does it in one step with 57. Come back for it once 2-look feels automatic.',
+        ],
+        train: 'oll',
         sets: [
-          { id: 'oll-2look', title: '2-look OLL', level: 'beginner', kind: 'oll', groups: [
+          { id: 'oll-2look', title: '2-look OLL', short: '2-look · start here', level: 'beginner', kind: 'oll', groups: [
             { title: 'Step 1: yellow cross', goal: 'oll-edges', algs: OLL_EDGES },
             { title: 'Step 2: yellow face', goal: 'oll', algs: OLL_CORNERS },
           ] },
-          { id: 'oll-full', title: 'Full OLL', level: 'full', kind: 'oll', goal: 'oll', groups: OLL_FULL },
+          { id: 'oll-full', title: 'Full OLL', short: 'Full', level: 'full', kind: 'oll', goal: 'oll', groups: OLL_FULL },
         ],
       },
       {
         id: 'pll', name: 'PLL', about: 'Move the last-layer pieces to their places to finish the cube.',
+        tips: [
+          '2-look does it with 6 algorithms: corners first, then edges.',
+          'Full PLL finishes in one step with 21. It is the best next set to learn after 2-look.',
+        ],
+        train: 'pll',
         sets: [
-          { id: 'pll-2look', title: '2-look PLL', level: 'beginner', kind: 'pll', groups: [
+          { id: 'pll-2look', title: '2-look PLL', short: '2-look · start here', level: 'beginner', kind: 'pll', groups: [
             { title: 'Step 1: corners', goal: 'pll-corners', algs: PLL_CORNERS },
             { title: 'Step 2: edges', goal: 'solved', algs: PLL_EDGES },
           ] },
-          { id: 'pll-full', title: 'Full PLL', level: 'full', kind: 'pll', goal: 'solved', groups: PLL_FULL },
+          { id: 'pll-full', title: 'Full PLL', short: 'Full', level: 'full', kind: 'pll', goal: 'solved', groups: PLL_FULL },
         ],
       },
     ],

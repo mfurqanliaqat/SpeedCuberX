@@ -308,7 +308,7 @@ const BEGINNER_SETS = SETS.filter((s) => s.level === 'beginner').map((s) => s.id
 
 export class AlgDrill extends DrillView {
   constructor(el, opts) {
-    super(el, { ...opts, title: 'Algorithm training', subtitle: 'CFOP cases on your cube' });
+    super(el, { ...opts, title: 'Algorithm training', subtitle: 'Timed recall of the cases you know' });
     // Bottom right of the cube: guide whatever case the cube shows right now.
     const btn = document.createElement('button');
     btn.className = 'btn small stage-btn';
@@ -357,6 +357,7 @@ export class AlgDrill extends DrillView {
     this.case = casesOf(from).find((a) => a.id === id);
     if (!this.opts.sets.includes(from.id)) { this.opts.sets = [...this.opts.sets, from.id]; drills.set('alg-opts', this.opts); }
     this.auf = 0;
+    this.teach = true; // walk through it, as the Learn page promised
     this.result = null;
     this.notice = null;
     this.nextCase(true);
@@ -372,8 +373,11 @@ export class AlgDrill extends DrillView {
     return picked.length ? picked : all;
   }
 
-  /** Guide on or off: your own choice once made, otherwise on until the case is marked learned. */
-  guideOn() { return !!this.found || (this.opts.guide ?? !learned.all().has(this.case.id)); }
+  /**
+   * Training is recall: no guide unless asked for. It is on for a case opened
+   * from the Learn page or recognised on the cube, and while "Guide me" is on.
+   */
+  guideOn() { return !!this.found || !!this.teach; }
 
   /** The moves to walk through: the algorithm, plus any U turns a recognised case needs around it. */
   moves() { return this.found?.moves ?? this.case.alg; }
@@ -385,6 +389,7 @@ export class AlgDrill extends DrillView {
     const pool = this.pool();
     this.found = null;
     if (!same) {
+      this.teach = false;
       const others = pool.filter((a) => a.id !== this.case?.id);
       this.case = (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
       this.auf = Math.floor(Math.random() * 4);
@@ -436,8 +441,7 @@ export class AlgDrill extends DrillView {
     if (act === 'retry') this.nextCase(true);
     if (act === 'toggle-alg') { this.opts.showAlg = !this.opts.showAlg; drills.set('alg-opts', this.opts); }
     if (act === 'toggle-guide') {
-      this.opts.guide = !this.guideOn();
-      drills.set('alg-opts', this.opts);
+      this.teach = !this.guideOn();
       if (this.phase !== 'running') this.nextCase(true);
     }
     this.render();

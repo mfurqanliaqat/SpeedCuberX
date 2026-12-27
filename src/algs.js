@@ -47,34 +47,3 @@ export const SECTIONS = [
   { title: '2-look PLL · step 1: corners', kind: 'pll', algs: PLL_CORNERS },
   { title: '2-look PLL · step 2: edges', kind: 'pll', algs: PLL_EDGES },
 ];
-
-export const ROADMAP = [
-  {
-    goal: 'Under 2:00',
-    items: [
-      'Solve the white cross on the bottom, not the top. You stop flipping the cube to look for pieces.',
-      'Learn finger tricks for R U R\' U\': right index finger flicks U, wrist turns R.',
-    ],
-  },
-  {
-    goal: 'Under 1:30',
-    items: [
-      'Learn 4-look last layer: the 16 algorithms below. It replaces the long beginner last-layer steps.',
-      'Use the splits on the Timer tab: whichever phase is longest is the one to practise.',
-    ],
-  },
-  {
-    goal: 'Under 1:00',
-    items: [
-      'Plan the whole cross during inspection, then do it without stopping (aim for under 8 moves).',
-      'Switch to intuitive F2L: pair a corner with its edge and insert them together.',
-    ],
-  },
-  {
-    goal: 'Under 0:30',
-    items: [
-      'Slow, pause-free solves to build look-ahead: find the next pair while you insert the current one.',
-      'Full OLL (57) and PLL (21), starting with the most common cases.',
-    ],
-  },
-];
