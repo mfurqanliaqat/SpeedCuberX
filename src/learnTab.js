@@ -1,24 +1,28 @@
+// Learn: the guide for someone new to a method. One chapter per step, in the
+// order the steps are solved; each chapter says what the step is, then shows
+// its cases. Nothing is timed here. Timed recall is Algorithm training.
 import { CubeView } from './view3d.js';
 import { Cube, parseAlg, formatMove, invertAlg } from './cube.js';
-import { LL_SCHEME, llSvg } from './net.js';
-import { SECTIONS, ROADMAP } from './algs.js';
-import { average, fullSolves } from './stats.js';
-import { learned } from './store.js';
+import { LL_SCHEME, caseSvg } from './net.js';
+import { METHODS, casesOf } from './methods.js';
+import { learned, settings } from './store.js';
 import { game } from './game.js';
 
-const ALL = SECTIONS.flatMap((s) => s.algs.map((a) => ({ ...a, kind: s.kind })));
 const caseOf = (alg) => new Cube().apply(invertAlg(alg)).toString();
 
 export class LearnTab {
-  constructor(el, { getSolves, practise }) {
+  constructor(el, { practise, train }) {
     this.el = el;
-    this.getSolves = getSolves;
+    this.method = METHODS[0];
+    const saved = settings.get().learn || {};
+    this.stepId = this.method.steps.some((s) => s.id === saved.step) ? saved.step : this.method.steps[0].id;
+    this.setOf = saved.sets || {}; // step id -> the set shown
     el.innerHTML = `
       <div class="learn-layout">
         <div class="learn-main">
-          <div class="page-head"><h1>Learn</h1><p>Your path to faster solves, and the algorithms that get you there.</p></div>
-          <div class="path card" id="roadmap"></div>
-          <div id="sections"></div>
+          <div class="page-head"><h1>Learn ${this.method.name}</h1><p>A guide through the method, one step at a time. Take them in order.</p></div>
+          <div class="path card" id="chapters"></div>
+          <div id="chapter"></div>
         </div>
         <div class="card demo">
           <h3 id="demo-title">Watch an algorithm</h3>
@@ -28,53 +32,51 @@ export class LearnTab {
             <button class="btn small" id="demo-reset" disabled>Reset</button>
           </div>
           <code id="demo-alg" class="muted">Pick a case to watch it.</code>
-          <button class="btn primary" id="demo-practise" disabled>Practise on my cube</button>
+          <button class="btn primary" id="demo-practise" disabled>Try it on my cube</button>
         </div>
       </div>`;
     this.$ = (id) => el.querySelector('#' + id);
     this.view = new CubeView(this.$('demo-stage'), { scheme: LL_SCHEME, speed: 260 });
     this.$('demo-play').onclick = () => this.play();
     this.$('demo-reset').onclick = () => this.pick(this.current);
-    this.$('demo-practise').onclick = () => { clearTimeout(this.timer); practise(this.current.id); };
+    this.$('demo-practise').onclick = () => { clearTimeout(this.timer); practise(this.current.id, this.set().id); };
     el.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-alg]');
-      if (!card) return;
-      if (e.target.closest('[data-learned]')) { learned.toggle(card.dataset.alg); this.render(); game.check(); }
-      else { this.pick(ALL.find((a) => a.id === card.dataset.alg)); this.render(); this.play(); }
-    });
-    this.$('roadmap').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-goal]');
-      if (b) { this.goal = +b.dataset.goal; this.render(); }
+      const chapter = e.target.closest('[data-step]'), set = e.target.closest('[data-set]'), card = e.target.closest('[data-alg]');
+      if (chapter) { this.stepId = chapter.dataset.step; this.save(); this.render(); }
+      else if (set) { this.setOf[this.stepId] = set.dataset.set; this.save(); this.render(); }
+      else if (e.target.closest('[data-train]')) train(this.step().train);
+      else if (card && e.target.closest('[data-learned]')) { learned.toggle(card.dataset.alg); this.render(); game.check(); }
+      else if (card) { this.pick(casesOf(this.set()).find((a) => a.id === card.dataset.alg)); this.render(); this.play(); }
     });
   }
 
-  render() {
-    const ao12 = average(fullSolves(this.getSolves()), 12);
-    const goals = [120000, 90000, 60000, 30000];
-    const here = ao12 == null ? 0 : Math.max(0, goals.findIndex((g) => ao12 >= g));
-    const open = this.goal ?? here;
-    this.$('roadmap').innerHTML = `
-      <div class="path-steps">${ROADMAP.map((r, i) => `
-        <button type="button" data-goal="${i}" class="${i < here ? 'done' : ''} ${i === here ? 'here' : ''} ${i === open ? 'open' : ''}">
-          <i>${i < here ? '✓' : i + 1}</i><b>${r.goal}</b><small>${i < here ? 'Done' : i === here ? 'Your goal now' : 'Later'}</small>
-        </button>`).join('')}
-      </div>
-      <ul class="path-tips">${ROADMAP[open].items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+  step() { return this.method.steps.find((s) => s.id === this.stepId); }
+  set() { const st = this.step(); return st.sets.find((x) => x.id === this.setOf[st.id]) || st.sets[0]; }
+  save() { settings.set({ learn: { step: this.stepId, sets: this.setOf } }); }
 
-    const done = learned.all();
-    this.$('sections').innerHTML = SECTIONS.map((s) => {
-      const [title, sub] = s.title.split(' · ');
-      const n = s.algs.filter((a) => done.has(a.id)).length;
+  render() {
+    const done = learned.all(), st = this.step(), set = this.set();
+    const count = (s) => { const ids = new Set(s.sets.flatMap(casesOf).map((a) => a.id)); return [[...ids].filter((id) => done.has(id)).length, ids.size]; };
+    this.$('chapters').innerHTML = `
+      <div class="path-steps">${this.method.steps.map((s, i) => {
+        const [n, of] = count(s), all = of > 0 && n === of;
+        return `<button type="button" data-step="${s.id}" class="${all ? 'done' : ''} ${s.id === st.id ? 'here open' : ''}">
+          <i>${all ? '✓' : i + 1}</i><b>${s.name}</b><small>${of ? `${n} / ${of} learned` : 'No algorithms'}</small></button>`;
+      }).join('')}
+      </div>`;
+
+    const groups = set ? set.groups.map((g) => {
+      const n = g.algs.filter((a) => done.has(a.id)).length;
       return `
       <div class="alg-section">
         <div class="alg-head">
-          <h3>${title}${sub ? `<small>${sub[0].toUpperCase() + sub.slice(1)}</small>` : ''}</h3>
-          <div class="xp-bar small"><i style="width:${(n / s.algs.length) * 100}%"></i></div>
-          <span>${n} / ${s.algs.length}</span>
+          <h3>${g.title}</h3>
+          <div class="xp-bar small"><i style="width:${(n / g.algs.length) * 100}%"></i></div>
+          <span>${n} / ${g.algs.length}</span>
         </div>
-        <div class="alg-grid">${s.algs.map((a) => `
+        <div class="alg-grid">${g.algs.map((a) => `
           <div class="card alg ${done.has(a.id) ? 'learned' : ''} ${this.current?.id === a.id ? 'on' : ''}" data-alg="${a.id}" role="button" tabindex="0">
-            ${llSvg(caseOf(a.alg), s.kind)}
+            ${caseSvg(caseOf(a.alg), set.kind)}
             <div class="alg-text">
               <b>${a.name}</b>
               <code>${a.alg}</code>
@@ -84,13 +86,24 @@ export class LearnTab {
           </div>`).join('')}
         </div>
       </div>`;
-    }).join('');
+    }).join('') : '';
+
+    this.$('chapter').innerHTML = `
+      <div class="card lesson">
+        <div class="lesson-head">
+          <div><h2>${st.name}</h2><p>${st.about}</p></div>
+          <button type="button" class="btn small" data-train>Train ${st.name}</button>
+        </div>
+        <ul class="path-tips">${st.tips.map((t) => `<li>${t}</li>`).join('')}</ul>
+      </div>
+      ${st.sets.length > 1 ? `<div class="seg set-seg">${st.sets.map((x) => `<button type="button" data-set="${x.id}" class="${x === set ? 'on' : ''}">${x.short || x.title} · ${casesOf(x).length}</button>`).join('')}</div>` : ''}
+      ${groups}`;
   }
 
   pick(a) {
     clearTimeout(this.timer);
     this.current = a;
-    this.step = 0;
+    this.at = 0;
     this.moves = parseAlg(a.alg);
     this.model = new Cube(caseOf(a.alg));
     this.view.setState(this.model.toString());
@@ -101,15 +114,15 @@ export class LearnTab {
 
   renderAlg() {
     this.$('demo-alg').className = '';
-    this.$('demo-alg').innerHTML = this.moves.map((m, i) => `<span class="${i === this.step - 1 ? 'on' : ''}">${formatMove(m)}</span>`).join(' ');
+    this.$('demo-alg').innerHTML = this.moves.map((m, i) => `<span class="${i === this.at - 1 ? 'on' : ''}">${formatMove(m)}</span>`).join(' ');
   }
 
   play() {
     clearTimeout(this.timer);
-    if (this.step >= this.moves.length) this.pick(this.current);
+    if (this.at >= this.moves.length) this.pick(this.current);
     const next = () => {
-      if (this.step >= this.moves.length) return;
-      const m = this.moves[this.step++];
+      if (this.at >= this.moves.length) return;
+      const m = this.moves[this.at++];
       this.model.turn(m.base, m.amount);
       this.view.turn(m.base, m.amount, this.model.toString());
       this.renderAlg();
