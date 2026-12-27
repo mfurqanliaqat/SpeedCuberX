@@ -1,9 +1,9 @@
 {
-  "name": "speedcuber356",
-  "productName": "SpeedCuber356",
+  "name": "speedcuberx",
+  "productName": "SpeedCuberX",
   "private": true,
   "license": "MIT",
-  "version": "0.5.1",
+  "version": "1.0.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -27,8 +27,8 @@
   },
   "description": "Speedcubing trainer for Bluetooth smart cubes",
   "build": {
-    "appId": "com.madmanapps.speedcuber356",
-    "productName": "SpeedCuber356",
+    "appId": "com.madmanapps.speedcuberx",
+    "productName": "SpeedCuberX",
     "directories": {
       "output": "release"
     },
@@ -53,11 +53,19 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "notarize": true,
       "extendInfo": {
-        "NSBluetoothAlwaysUsageDescription": "SpeedCuber356 connects to your smart cube over Bluetooth."
+        "NSBluetoothAlwaysUsageDescription": "SpeedCuberX connects to your smart cube over Bluetooth."
       }
     }
   },
   "dependencies": {
     "@stoprocent/noble": "^2.8.0"
+  },
+  "overrides": {
+    "tar": "^8.2.2",
+    "minimatch@^9": "^11.0.28",
+    "minimatch@^10": "^11.0.28",
+    "app-builder-lib": {
+      "semver": "^7.8.6"
+    }
   }
 }

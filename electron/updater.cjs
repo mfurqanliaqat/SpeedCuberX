@@ -17,10 +17,10 @@ const { promisify } = require('node:util');
 
 const run = promisify(execFile);
 
-const REPO = 'mfurqanliaqat/SpeedCuber356';
-const APP_ID = 'com.madmanapps.speedcuber356';
+const REPO = 'mfurqanliaqat/SpeedCuberX';
+const APP_ID = 'com.madmanapps.speedcuberx';
 const ASSET = new RegExp(`-mac-${process.arch}\\.zip$`);
-const HEADERS = { 'User-Agent': 'SpeedCuber356' };
+const HEADERS = { 'User-Agent': 'SpeedCuberX' };
 
 let status = { state: 'idle' };
 let staged = null; // { version, app, dir }: unpacked and ready to swap in
@@ -53,12 +53,12 @@ function bundlePath() {
 function blocker(asset) {
   const bundle = bundlePath();
   if (!bundle) return 'Updates are switched off in this development copy.';
-  if (bundle.includes('/AppTranslocation/')) return 'To install it, move SpeedCuber356 to your Applications folder and open it again.';
+  if (bundle.includes('/AppTranslocation/')) return 'To install it, move SpeedCuberX to your Applications folder and open it again.';
   if (!asset) return "It isn't available for this Mac yet.";
   try {
     fs.accessSync(path.dirname(bundle), fs.constants.W_OK);
   } catch {
-    return 'To install it, move SpeedCuber356 to your Applications folder and open it again.';
+    return 'To install it, move SpeedCuberX to your Applications folder and open it again.';
   }
   return null;
 }
@@ -88,7 +88,7 @@ const plist = async (bundle, key) =>
 
 /** Download, verify and unpack the release; leaves it in `staged`. */
 async function stage(version, asset) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'speedcuber356-update-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'speedcuberx-update-'));
   try {
     const zip = path.join(dir, 'update.zip');
     const res = await fetch(asset.browser_download_url, { headers: HEADERS });

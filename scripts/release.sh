@@ -6,8 +6,8 @@
 set -e
 cd "$(dirname "$0")/.."
 VERSION="$(node -p "require('./package.json').version")"
-APP=release/mac-arm64/SpeedCuber356.app
-ZIP="release/SpeedCuber356-$VERSION-mac-arm64.zip"
+APP=release/mac-arm64/SpeedCuberX.app
+ZIP="release/SpeedCuberX-$VERSION-mac-arm64.zip"
 
 APPLE_KEYCHAIN_PROFILE=speedcuber-notary npm run dist
 codesign --verify --deep --strict "$APP"
