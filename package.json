@@ -25,7 +25,7 @@
     "three": "^0.186.1",
     "vite": "^8.3.5"
   },
-  "description": "Speedcubing trainer for GAN smart cubes",
+  "description": "Speedcubing trainer for Bluetooth smart cubes",
   "build": {
     "appId": "com.madmanapps.speedcuber356",
     "productName": "SpeedCuber356",

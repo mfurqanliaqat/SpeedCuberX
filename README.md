@@ -1,6 +1,6 @@
 # SpeedCuber356
 
-Speedcubing trainer for the GAN356 i Carry 2 (and other GAN smart cubes), as a macOS app.
+Speedcubing trainer for Bluetooth smart cubes, as a macOS app. See [Supported cubes](#supported-cubes).
 
 The sidebar has three groups:
 
@@ -35,13 +35,27 @@ If `npm install` skips Electron's download (install scripts disabled), run `node
 
 ## Connecting the cube
 
-Click **Connect cube** with the cube awake (turn it a bit). The app picks the first GAN cube it finds, with no device picker.
-GAN encrypts its data with the cube's Bluetooth address. The app tries to read it from the cube's advertisement; if that fails it asks once and remembers it (find it in GAN Cube Station under the cube's info).
+Click **Connect cube** with the cube awake (turn it a bit). The app picks the first supported cube it finds, with no device picker.
+These cubes encrypt their data with the cube's Bluetooth address. The app reads it from the cube automatically; if that fails it asks once and remembers it.
 After the first connection it reconnects by itself when the app opens or the cube wakes up (Settings → auto-connect).
 
 The cube reports white on top and green in front, so follow scrambles in that orientation. While solving, the 3D view turns yellow-on-top by default (Settings).
 
 If the app and your real cube disagree, press **Sync** (reads the cube's state) or, with the real cube solved, **My cube is solved**.
+
+## Supported cubes
+
+The connection uses the open-source [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) library, so the app works with the cubes that library supports:
+
+- GAN356 i Carry 2 (the cube this app is developed and tested with)
+- GAN356 i Carry, GAN356 i Carry S, GAN356 i 3
+- GAN12 ui, GAN12 ui FreePlay, GAN12 ui Maglev
+- GAN14 ui FreePlay
+- GAN Mini ui FreePlay
+- Monster Go 3Ai
+- MoYu AI 2023
+
+Only the first one is tested by the author; reports about the others are welcome.
 
 ## Code
 
@@ -55,4 +69,6 @@ In dev, `__debug.fakeCube()` then `__debug.turns("R U R' U'")` in DevTools simul
 
 ## License
 
-MIT, see [LICENSE](LICENSE). SpeedCuber356 is an independent project and is not affiliated with or endorsed by GAN; GAN is named only to say which cubes it works with.
+MIT, see [LICENSE](LICENSE).
+
+SpeedCuber356 is an independent project. It is not affiliated with, sponsored by or endorsed by any cube manufacturer. Product and brand names are the trademarks of their owners and appear here only to say which cubes the app works with.

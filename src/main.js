@@ -319,8 +319,8 @@ if (import.meta.env.DEV) {
   window.__debug = {
     session, link,
     fakeCube() {
-      link.conn = { deviceName: 'GAN-sim', sendCubeCommand: async () => {}, disconnect: async () => {} };
-      link.onStatus({ state: 'connected', name: 'GAN-sim' });
+      link.conn = { deviceName: 'Test cube', sendCubeCommand: async () => {}, disconnect: async () => {} };
+      link.onStatus({ state: 'connected', name: 'Test cube' });
     },
     turns(alg, gap = 120) {
       for (const m of alg.split(' ').filter(Boolean)) {
