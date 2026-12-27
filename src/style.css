@@ -85,23 +85,18 @@ h3 { font-size: 17px; margin: 0 0 10px; color: var(--text-primary); }
 .brand { font: 900 20px var(--display); color: var(--green); letter-spacing: -.01em; }
 .brand span { color: var(--gold); margin-left: 1px; }
 
-/* Player strip, top right of every page: level, XP, streak and today's goal */
-.topbar { -webkit-app-region: drag; flex: none; display: flex; justify-content: flex-end; padding: 12px 18px 0; }
+/* Player card, top of the right panel: level, XP, streak and today's goal */
 .player {
-  -webkit-app-region: no-drag; display: flex; align-items: center; gap: 12px; padding: 5px 12px 5px 6px;
-  background: var(--surface-1); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 99px; cursor: pointer; text-align: left; color: inherit;
+  flex: none; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; color: inherit;
+  background: var(--surface-1); border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 16px; cursor: pointer; text-align: left;
 }
 .player:hover { background: var(--surface-2); }
-.player.active { background: var(--blue-soft); border-color: var(--blue-line); }
 .player:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
-.player .level-badge { width: 34px; height: 34px; }
-.player .level-badge span { width: 27px; height: 27px; font-size: 14px; box-shadow: inset 0 -3px 0 var(--gold-lip); }
-.player-info { display: flex; align-items: center; gap: 10px; }
-.player-info b { font: 800 14px var(--display); }
-.player-info .xp-bar { width: 90px; height: 10px; margin: 0; }
-.player-info span { font-size: 12px; color: var(--text-muted); font-weight: 700; white-space: nowrap; }
-.player-chips { display: flex; gap: 6px; }
-.player .chip.goal { flex: none; min-width: 58px; }
+.player-info b { font: 800 16px var(--display); display: block; }
+.player-info span { font-size: 12px; color: var(--text-muted); font-weight: 700; }
+.player-chips { grid-column: 1 / -1; display: flex; gap: 6px; }
+.sticky-col { position: sticky; top: 18px; }
+.sticky-col > .card { position: static; }
 .level-badge {
   --p: 0; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; flex: none;
   background: conic-gradient(var(--gold) calc(var(--p) * 360deg), var(--line) 0);
@@ -560,12 +555,12 @@ dialog input[name=mac] { font-family: var(--display); font-weight: 800; user-sel
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 20px; }
 .select:focus-visible { outline: 3px solid var(--blue-line); outline-offset: 2px; }
 
-/* Info: <button type="button" class="info" data-tip="…">i</button>. Shows the tip on hover or focus. */
-.info { position: relative; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: none; color: var(--text-muted); font: 800 11px/1 var(--display); text-transform: none; cursor: help; }
+/* Info: <button type="button" class="info-tip" data-tip="…">i</button>. Shows the tip on hover or focus. */
+.info-tip { position: relative; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: none; color: var(--text-muted); font: 800 11px/1 var(--display); text-transform: none; cursor: help; }
 .with-info { display: flex; align-items: center; gap: 6px; }
-.info:hover, .info:focus-visible { color: var(--blue); border-color: var(--blue-line); outline: none; }
-.info::after { content: attr(data-tip); display: none; position: absolute; z-index: 40; left: -8px; top: calc(100% + 8px); width: 280px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-1); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); color: var(--text-secondary); font: 600 13px/1.4 var(--body); letter-spacing: 0; text-align: left; text-transform: none; }
-.info:hover::after, .info:focus::after { display: block; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--blue); border-color: var(--blue-line); outline: none; }
+.info-tip::after { content: attr(data-tip); display: none; position: absolute; z-index: 40; left: -8px; top: calc(100% + 8px); width: 280px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-1); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); color: var(--text-secondary); font: 600 13px/1.4 var(--body); letter-spacing: 0; text-align: left; text-transform: none; }
+.info-tip:hover::after, .info-tip:focus::after { display: block; }
 
 /* ---------- Settings page ---------- */
 .settings { max-width: 720px; margin: 0 auto; padding: 26px 22px 48px; }
