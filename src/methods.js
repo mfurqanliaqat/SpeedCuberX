@@ -1,0 +1,51 @@
+// Solving methods, as data. A method is a list of steps; a step has sets of
+// cases to learn and train; a set is split into groups shown under one heading.
+//
+// `goal` is what an algorithm of that group finishes (see algCase.js), `kind`
+// is which picture shows its cases, and `level` says who the set is for:
+// 'beginner' sets are the short way in, 'full' sets are the whole step.
+//
+// CFOP is the only method so far. Another one (Roux, ZZ, ...) is a new entry
+// here plus its algorithm file; the Learn and Training pages read this list.
+import { OLL_EDGES, OLL_CORNERS, PLL_CORNERS, PLL_EDGES } from './algs.js';
+import { F2L_FULL, OLL_FULL, PLL_FULL } from './cfopFull.js';
+
+export const METHODS = [
+  {
+    id: 'cfop',
+    name: 'CFOP',
+    steps: [
+      { id: 'cross', name: 'Cross', about: 'Four white edges around the white centre, each matching its side.', sets: [] },
+      {
+        id: 'f2l', name: 'F2L', about: 'First two layers: pair a corner with its edge and put both in their slot.',
+        sets: [{ id: 'f2l-full', title: 'F2L', level: 'full', kind: 'f2l', goal: 'f2l', groups: F2L_FULL }],
+      },
+      {
+        id: 'oll', name: 'OLL', about: 'Turn every piece of the last layer so the top is all yellow.',
+        sets: [
+          { id: 'oll-2look', title: '2-look OLL', level: 'beginner', kind: 'oll', groups: [
+            { title: 'Step 1: yellow cross', goal: 'oll-edges', algs: OLL_EDGES },
+            { title: 'Step 2: yellow face', goal: 'oll', algs: OLL_CORNERS },
+          ] },
+          { id: 'oll-full', title: 'Full OLL', level: 'full', kind: 'oll', goal: 'oll', groups: OLL_FULL },
+        ],
+      },
+      {
+        id: 'pll', name: 'PLL', about: 'Move the last-layer pieces to their places to finish the cube.',
+        sets: [
+          { id: 'pll-2look', title: '2-look PLL', level: 'beginner', kind: 'pll', groups: [
+            { title: 'Step 1: corners', goal: 'pll-corners', algs: PLL_CORNERS },
+            { title: 'Step 2: edges', goal: 'solved', algs: PLL_EDGES },
+          ] },
+          { id: 'pll-full', title: 'Full PLL', level: 'full', kind: 'pll', goal: 'solved', groups: PLL_FULL },
+        ],
+      },
+    ],
+  },
+];
+
+/** Every case of a set, each with its group's (or the set's) goal and the set's kind. */
+export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal })));
+
+export const method = (id) => METHODS.find((m) => m.id === id);
+export const allSets = (m = METHODS[0]) => m.steps.flatMap((s) => s.sets);

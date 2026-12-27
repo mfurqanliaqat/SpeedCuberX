@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Solver from '../src/vendor/cubejs.js';
 const { toKociembaFacelets } = createRequire(import.meta.url)('gan-web-bluetooth');
-import { Cube, SOLVED, invertAlg, parseAlg, formatMove } from '../src/cube.js';
+import { Cube, SOLVED, SLOTS, invertAlg, parseAlg, formatMove } from '../src/cube.js';
+import { allSets, casesOf } from '../src/methods.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
@@ -313,6 +314,55 @@ test('hold: any top and front is a real way to hold the cube', () => {
   assert.deepEqual(validHold('F', 'F'), { top: 'F', front: 'U' });
   assert.deepEqual(validHold(undefined, undefined), { top: 'U', front: 'F' });
 });
+
+// ---- Full CFOP: every algorithm does its job, and each set is complete ----
+{
+  const dotP = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const all = SLOTS.map((_, i) => i), up = SLOTS[all.find((i) => SLOTS[i].face === 'U')].n;
+  const top = all.filter((i) => dotP(SLOTS[i].pos, up) === 1), below = all.filter((i) => !top.includes(i));
+  const topFace = all.filter((i) => SLOTS[i].face === 'U'), topSides = top.filter((i) => !topFace.includes(i));
+  const fine = (c, slots) => slots.every((i) => c.s[i] === c.center(SLOTS[i].face));
+  const U4 = ['', 'U', 'U2', "U'"];
+  const caseOf = (pre, alg, post) => new Cube().apply(`${pre} ${invertAlg(alg)} ${post}`);
+  const least = (list) => (list.includes(null) ? null : list.sort()[0]);
+  // The pieces of the front-right pair, and what a case looks like for each step.
+  const byPiece = {};
+  all.forEach((i) => { (byPiece[SLOTS[i].pos.join()] ??= []).push(i); });
+  const isPair = (colours) => ['DFR', 'FR'].includes(colours.slice().sort().join(''));
+  const pair = Object.values(byPiece).filter((p) => isPair(p.map((i) => SOLVED[i])));
+  const others = below.filter((i) => !pair.flat().includes(i));
+  const look = {
+    oll: (alg) => least(U4.map((u) => { const c = caseOf('', alg, u); return fine(c, below) ? top.map((i) => +(c.s[i] === 'U')).join('') : null; })),
+    pll: (alg) => least(U4.flatMap((a) => U4.map((b) => { const c = caseOf(a, alg, b); return fine(c, below) && fine(c, topFace) ? topSides.map((i) => c.s[i]).join('') : null; }))),
+    f2l: (alg) => least(U4.map((u) => {
+      const c = caseOf('', alg, u);
+      if (!fine(c, others)) return null;
+      return Object.values(byPiece).filter((p) => isPair(p.map((i) => c.s[i]))).map((p) => p.map((i) => i + c.s[i]).join('.')).sort().join('|');
+    })),
+  };
+  const full = Object.fromEntries(allSets().filter((s) => s.level === 'full').map((s) => [s.kind, s]));
+  for (const [kind, count] of [['f2l', 41], ['oll', 57], ['pll', 21]]) {
+    test(`full ${kind.toUpperCase()}: ${count} different cases, each algorithm solves its own`, () => {
+      const seen = new Map(), cases = casesOf(full[kind]);
+      for (const a of cases) {
+        const sig = look[kind](a.alg);
+        assert.ok(sig, `${a.id} breaks pieces it must leave alone`);
+        assert.notEqual(sig, look[kind](''), `${a.id} does nothing`);
+        assert.ok(!seen.has(sig), `${a.id} is the same case as ${seen.get(sig)}`);
+        seen.set(sig, a.id);
+      }
+      assert.equal(cases.length, count);
+      assert.equal(new Set(cases.map((a) => a.id)).size, count, 'ids are unique');
+    });
+  }
+  test('cases shared by a beginner set and a full set are the same case', () => {
+    for (const kind of ['oll', 'pll']) {
+      const sigs = new Map(casesOf(full[kind]).map((a) => [a.id, look[kind](a.alg)]));
+      const short = allSets().find((s) => s.kind === kind && s.level === 'beginner');
+      for (const a of casesOf(short)) if (sigs.has(a.id)) assert.equal(look[kind](a.alg), sigs.get(a.id), a.id);
+    }
+  });
+}
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall passed');
