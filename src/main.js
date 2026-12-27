@@ -177,6 +177,19 @@ const achievements = new AchievementsTab($('#tab-achievements'));
 // Player card: level ring, title, XP, streak and today's goal.
 game.getSolves = () => list;
 game.quietCheck();
+// The level card sits at the top of the open page's right panel. Pages without
+// one (Achievements, Preferences) do not show it.
+function placePlayer(section) {
+  let col = document.querySelector(`#tab-${section} > [class$="-layout"]`)?.lastElementChild;
+  if (col && !col.classList.contains('panel')) { // a single card: give it a column to share
+    const wrap = document.createElement('div');
+    wrap.className = 'panel sticky-col';
+    col.replaceWith(wrap);
+    wrap.append(col);
+    col = wrap;
+  }
+  (col || $('#player-home')).prepend($('#player'));
+}
 function renderPlayer(sum = game.summary()) {
   $('#player').innerHTML = `
     <div class="level-badge" style="--p:${sum.into / sum.need}"><span>${sum.level}</span></div>
@@ -246,6 +259,7 @@ function showView(view, training) {
     timer.view.setState(session.cube.toString());
     timer.render();
   }
+  placePlayer(section);
   $('#cfop-current').textContent = view === 'cfop' && session.training !== 'full' ? TRAIN_LABEL[session.training] : '';
   drillViews[view]?.show();
   if (view === 'history') historyTab.render();
