@@ -137,6 +137,17 @@ h3 { font-size: 17px; margin: 0 0 10px; color: var(--text-primary); }
 }
 .side-nav button:hover { background: var(--surface-2); }
 .side-nav button.active { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue); }
+.side-nav [data-view=cfop]:not([data-train]) { --tile: var(--c-green); }
+/* An entry that opens a menu beside the sidebar (CFOP). */
+.nav-flyout { position: relative; }
+.nav-flyout > button { width: 100%; }
+.nav-flyout > button > span { flex: 1; text-align: left; }
+.nav-flyout > button small { display: block; font: 700 11px var(--display); color: var(--text-muted); text-transform: none; letter-spacing: 0; }
+.side-nav .nav-flyout > button svg.chev { width: 16px; height: 16px; padding: 0; background: none; border: 0; box-shadow: none; stroke: var(--text-muted); }
+.flyout { display: none; position: fixed; z-index: 50; width: 270px; padding: 8px; background: var(--surface-1); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); flex-direction: column; gap: 4px; }
+.nav-flyout:not(.shut):hover .flyout, .nav-flyout:not(.shut):focus-within .flyout { display: flex; }
+.flyout-head { padding: 8px 10px 12px; margin-bottom: 4px; border-bottom: 2px solid var(--line); font: 800 13px var(--display); text-transform: uppercase; letter-spacing: .06em; color: var(--text-secondary); }
+.flyout-head small { display: block; margin-top: 2px; font: 600 12px var(--body); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .side-nav [data-view=reverse] { --tile: var(--c-orange); }
 .side-nav [data-view=muscle] { --tile: var(--c-red); }
 .side-nav [data-view=algs] { --tile: var(--c-yellow); }

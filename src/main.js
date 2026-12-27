@@ -5,6 +5,7 @@ import { HistoryTab } from './historyTab.js';
 import { LearnTab } from './learnTab.js';
 import { ReverseDrill, MuscleDrill, AlgDrill } from './drills.js';
 import { glow, hold } from './ui.js';
+import { TRAIN_LABEL } from './stats.js';
 import { initUpdates } from './update.js';
 import { SettingsTab } from './settingsTab.js';
 import { validHold } from './hold.js';
@@ -227,7 +228,7 @@ function showView(view, training) {
   const section = view === 'cfop' ? 'timer' : view;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + section));
   document.querySelectorAll('.side-nav [data-view]').forEach((b) => b.classList.toggle('active',
-    b.dataset.view === view && (view !== 'cfop' || b.dataset.train === (training || session.training))));
+    b.dataset.view === view && (view !== 'cfop' || !b.dataset.train || b.dataset.train === (training || session.training))));
   if (view === 'cfop') {
     if (training && training !== session.training) {
       settings.set({ training });
@@ -241,6 +242,7 @@ function showView(view, training) {
     timer.view.setState(session.cube.toString());
     timer.render();
   }
+  $('#cfop-current').textContent = TRAIN_LABEL[session.training] || '';
   drillViews[view]?.show();
   if (view === 'history') historyTab.render();
   if (view === 'learn') learn.render();
@@ -257,6 +259,18 @@ for (const el of [document.querySelector('.side-nav'), $('#player')]) {
     if (b) showView(b.dataset.view, b.dataset.train);
   });
 }
+// The CFOP entry opens a menu beside the sidebar. The sidebar scrolls, so the
+// menu is placed on the window instead; it closes once something is picked.
+const cfopMenu = $('#cfop-menu'), flyout = cfopMenu.querySelector('.flyout');
+function placeFlyout() {
+  cfopMenu.classList.remove('shut');
+  const r = cfopMenu.getBoundingClientRect();
+  flyout.style.left = `${r.right - 4}px`;
+  flyout.style.top = `${Math.max(8, Math.min(r.top - 10, innerHeight - flyout.offsetHeight - 8))}px`;
+}
+cfopMenu.addEventListener('mouseenter', placeFlyout);
+cfopMenu.addEventListener('focusin', placeFlyout);
+flyout.addEventListener('click', () => { cfopMenu.classList.add('shut'); document.activeElement?.blur(); });
 session.setTraining(cfg.training);
 renderPlayer();
 showView(cfg.view || 'cfop', cfg.training);
