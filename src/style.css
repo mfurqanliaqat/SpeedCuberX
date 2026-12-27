@@ -224,6 +224,10 @@ main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: colum
 .case-list li { cursor: pointer; }
 .case-list li.on { background: var(--blue-soft); border-color: var(--blue-line); }
 .case-list .ll { width: 56px; }
+.set-pick { display: grid; grid-template-columns: 38px 1fr 1fr; align-items: center; gap: 0 6px; }
+.set-pick .row-check { white-space: nowrap; }
+.set-pick b { width: 38px; font: 800 12px var(--display); color: var(--text-muted); text-transform: uppercase; }
+.set-pick i { font: 700 12px var(--body); font-style: normal; color: var(--text-muted); }
 .case-list b { font: 800 13px var(--display); }
 .case-list span { font-size: 11px; color: var(--text-muted); text-align: center; }
 

@@ -2,14 +2,15 @@ import { CubeView } from './view3d.js';
 import { Cube, SOLVED, invertAlg, formatMove } from './cube.js';
 import { randomScramble, ScrambleTracker, simplify } from './scramble.js';
 import { scrambleTo } from './solver.js';
-import { SECTIONS, TRIGGERS } from './algs.js';
-import { llSvg } from './net.js';
+import { TRIGGERS } from './algs.js';
+import { METHODS, allSets, casesOf } from './methods.js';
+import { caseSvg } from './net.js';
 import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { movesHtml, glow, clockLoop, held, cubeNames, restView, restText, fixesOf } from './ui.js';
 import { now } from './gan.js';
 import { AlgGuide } from './guide.js';
-import { caseTarget, stepDone, recognise } from './algCase.js';
+import { caseTarget, stepDone, recognise, GOAL_DONE } from './algCase.js';
 import { game } from './game.js';
 
 const tsOf = (e) => e.localTimestamp ?? now();
@@ -302,11 +303,12 @@ export class MuscleDrill extends DrillView {
  * algorithm is taught instead: arrows walk through it move by move, untimed,
  * and afterwards a new scramble sets the same case up again if you want.
  */
-const STEP_DONE = ['yellow cross done', 'yellow face done', 'corners in place', 'cube solved'];
+const SETS = allSets();
+const BEGINNER_SETS = SETS.filter((s) => s.level === 'beginner').map((s) => s.id);
 
 export class AlgDrill extends DrillView {
   constructor(el, opts) {
-    super(el, { ...opts, title: 'Algorithm training', subtitle: '2-look OLL and PLL on your cube' });
+    super(el, { ...opts, title: 'Algorithm training', subtitle: 'CFOP cases on your cube' });
     // Bottom right of the cube: guide whatever case the cube shows right now.
     const btn = document.createElement('button');
     btn.className = 'btn small stage-btn';
@@ -319,18 +321,18 @@ export class AlgDrill extends DrillView {
   /** Take the cube as it is: find its last-layer case and walk through the algorithm. */
   recognise() {
     if (this.phase === 'running') return;
-    const cube = this.getCube(), found = recognise(cube.toString());
+    const cube = this.getCube(), found = recognise(cube.toString(), this.pool(true));
     if (found.error) {
       this.notice = {
         solved: 'The cube is solved: nothing to recognise. New scramble sets up a case.',
         f2l: 'Solve the first two layers first (white on the bottom), then try again.',
         turn: 'Only a turn of the top layer is left.',
-        unknown: 'This is not a case from the 2-look set.',
+        unknown: 'This is not a case from the sets you picked.',
       }[found.error];
       return;
     }
     this.req = (this.req || 0) + 1; // drop a setup still being worked out
-    this.case = { ...found.alg, kind: SECTIONS[found.step].kind, step: found.step };
+    this.case = found.alg;
     this.found = found;
     this.target = cube.toString();
     this.result = null;
@@ -338,16 +340,22 @@ export class AlgDrill extends DrillView {
   }
 
   reset() {
-    this.opts = drills.get('alg-opts', { sections: SECTIONS.map((_, i) => i), learnedOnly: false, showAlg: true });
+    this.opts = drills.get('alg-opts', { sets: BEGINNER_SETS, learnedOnly: false, showAlg: true });
+    if (!this.opts.sets?.some((id) => SETS.some((s) => s.id === id))) { // older choice, by 2-look step
+      const old = this.opts.sections || [0, 1, 2, 3];
+      this.opts.sets = [old.some((i) => i < 2) && 'oll-2look', old.some((i) => i > 1) && 'pll-2look'].filter(Boolean);
+      delete this.opts.sections;
+    }
     this.nextCase();
   }
 
   /** Practise one chosen case (from the Learn page) instead of a random one. */
-  practise(id) {
+  practise(id, setId) {
     if (this.phase === 'running') return;
-    const step = SECTIONS.findIndex((s) => s.algs.some((a) => a.id === id));
-    if (step < 0) return;
-    this.case = { ...SECTIONS[step].algs.find((a) => a.id === id), kind: SECTIONS[step].kind, step };
+    const from = SETS.find((s) => (setId ? s.id === setId : true) && casesOf(s).some((a) => a.id === id));
+    if (!from) return;
+    this.case = casesOf(from).find((a) => a.id === id);
+    if (!this.opts.sets.includes(from.id)) { this.opts.sets = [...this.opts.sets, from.id]; drills.set('alg-opts', this.opts); }
     this.auf = 0;
     this.result = null;
     this.notice = null;
@@ -355,10 +363,12 @@ export class AlgDrill extends DrillView {
     this.render();
   }
 
-  pool() {
-    const done = learned.all();
-    const all = this.opts.sections.flatMap((i) => SECTIONS[i].algs.map((a) => ({ ...a, kind: SECTIONS[i].kind, step: i })));
-    const picked = this.opts.learnedOnly ? all.filter((a) => done.has(a.id)) : all;
+  /** The cases of the picked sets; a case two sets share counts once, as the fuller set has it. */
+  pool(everything = false) {
+    const done = learned.all(), byId = new Map();
+    for (const s of SETS) if (this.opts.sets.includes(s.id)) for (const a of casesOf(s)) byId.set(a.id, a);
+    const all = [...byId.values()];
+    const picked = this.opts.learnedOnly && !everything ? all.filter((a) => done.has(a.id)) : all;
     return picked.length ? picked : all;
   }
 
@@ -381,7 +391,7 @@ export class AlgDrill extends DrillView {
     }
     if (this.guideOn()) this.auf = 0; // taught exactly as in the diagram, no U turn first
     // A new scramble each time: same case, different leftovers for the later steps.
-    this.target = caseTarget(this.case.step, this.case.alg, this.auf);
+    this.target = caseTarget(this.case.goal, this.case.alg, this.auf);
     this.phase = 'preparing';
     this.startOver = false;
     this.trace = [];
@@ -434,7 +444,7 @@ export class AlgDrill extends DrillView {
   }
 
   sideClick(e) {
-    const sec = e.target.closest('[data-section]')?.dataset.section;
+    const sec = e.target.closest('[data-set]')?.dataset.set;
     const picked = e.target.closest('[data-case]')?.dataset.case;
     if (picked) { // practise this case next
       if (this.phase === 'running' || picked === this.case.id) return;
@@ -445,9 +455,9 @@ export class AlgDrill extends DrillView {
       return this.render();
     }
     if (sec != null) {
-      const i = +sec, s = new Set(this.opts.sections);
-      s.has(i) ? s.size > 1 && s.delete(i) : s.add(i);
-      this.opts.sections = [...s].sort();
+      const s = new Set(this.opts.sets);
+      s.has(sec) ? s.size > 1 && s.delete(sec) : s.add(sec);
+      this.opts.sets = SETS.map((x) => x.id).filter((id) => s.has(id));
     } else if (e.target.closest('[data-learned]')) this.opts.learnedOnly = !this.opts.learnedOnly;
     else return;
     drills.set('alg-opts', this.opts);
@@ -467,7 +477,7 @@ export class AlgDrill extends DrillView {
     if (this.phase === 'guided') {
       const g = this.algGuide;
       g.push(face, amount);
-      if (g.done() || stepDone(cube, this.case.step)) {
+      if (g.done() || stepDone(cube, this.case.goal)) {
         this.result = { name: this.case.name, guided: true, mistakes: g.mistakes };
         this.phase = 'done'; // stop here: the step is finished, the rest of the cube is not its job
       }
@@ -481,7 +491,7 @@ export class AlgDrill extends DrillView {
     }
     if (this.phase === 'running') {
       this.turnCount++;
-      if (stepDone(cube, this.case.step)) {
+      if (stepDone(cube, this.case.goal)) {
         const time = tsOf(e) - this.startT;
         const times = drills.get('alg-times', {});
         times[this.case.id] = [...(times[this.case.id] || []), time].slice(-20);
@@ -517,7 +527,7 @@ export class AlgDrill extends DrillView {
       this.setStatus(this.startOver ? 'Back to the same scramble, then try it again.' : guidedResult ? `${guidedResult} Set it up and do it again${r.mistakes ? '' : ', or turn the guide off to time it'}.`
         : r ? `${r.name} in ${fmt(r.time)} · ${r.moves} moves. Next case:` : 'Follow the setup moves.');
     } else if (this.phase === 'done') {
-      this.$('label').textContent = `${c.name} · ${STEP_DONE[c.step]}`;
+      this.$('label').textContent = `${c.name} · ${GOAL_DONE[c.goal]}`;
       this.guide(null, '');
       this.$('moves').innerHTML = this.moves().split(' ').map((m) => `<span class="done">${m}</span>`).join('');
       this.setStatus(this.found?.more ? `${guidedResult} This one takes the algorithm twice: press Recognise case again.`
@@ -551,12 +561,13 @@ export class AlgDrill extends DrillView {
     const row = (a) => {
       const t = times[a.id] || [];
       const avg = t.length ? t.reduce((x, y) => x + y, 0) / t.length : null;
-      return `<li class="${a.id === c.id ? 'on' : ''}" data-case="${a.id}" title="Practise this case">${llSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
+      return `<li class="${a.id === c.id ? 'on' : ''}" data-case="${a.id}" title="Practise this case">${caseSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
         <b>${a.name}</b><span>${avg != null ? `avg ${fmt(avg)} · ${t.length}×` : 'new'}${done.has(a.id) ? ' · learned' : ''}</span></li>`;
     };
     this.$('side').innerHTML = `
       <div class="card"><h3>Practise</h3>
-        ${SECTIONS.map((s, i) => `<label class="row-check"><input type="checkbox" data-section="${i}" ${this.opts.sections.includes(i) ? 'checked' : ''}/> ${s.title.replace('2-look ', '')}</label>`).join('')}
+        ${METHODS[0].steps.filter((st) => st.sets.length).map((st) => `<div class="set-pick"><b>${st.name}</b>${st.sets.map((x) =>
+          `<label class="row-check"><input type="checkbox" data-set="${x.id}" ${this.opts.sets.includes(x.id) ? 'checked' : ''}/> ${x.title} <i>${casesOf(x).length}</i></label>`).join('')}</div>`).join('')}
         <label class="row-check"><input type="checkbox" data-learned ${this.opts.learnedOnly ? 'checked' : ''}/> Only cases marked learned</label>
       </div>
       <div class="card recent-card"><h3>Cases</h3><ul class="case-list">${this.pool().map(row).join('')}</ul></div>`;
