@@ -58,7 +58,7 @@ export class SettingsTab {
     for (const box of this.form.querySelectorAll('input[type=checkbox]')) box.checked = !!s[box.name];
     const fronts = frontsFor(s.holdTop);
     const swatch = (kind, side, on, off) => `<button type="button" class="swatch${on ? ' on' : ''}" data-${kind}="${side}"
-      style="--c:${SCHEME[side]}" ${off ? 'disabled' : ''} aria-pressed="${on}" title="${cap(COLOUR[side])}"><span>${cap(COLOUR[side])}</span></button>`;
+      style="--c:${SCHEME[side]}" ${off ? 'disabled' : ''} aria-pressed="${on}"><span>${cap(COLOUR[side])}</span></button>`;
     $('top-swatches').innerHTML = SIDES.map((f) => swatch('top', f, f === s.holdTop, false)).join('');
     $('front-swatches').innerHTML = SIDES.map((f) => swatch('front', f, f === s.holdFront, !fronts.includes(f))).join('');
     $('hold-preview').innerHTML = previewSvg(s.holdTop, s.holdFront);
