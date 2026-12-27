@@ -550,6 +550,7 @@ dialog input[name=mac] { font-family: var(--display); font-weight: 800; user-sel
 
 /* Info: <button type="button" class="info" data-tip="…">i</button>. Shows the tip on hover or focus. */
 .info { position: relative; display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: none; color: var(--text-muted); font: 800 11px/1 var(--display); text-transform: none; cursor: help; }
+.with-info { display: flex; align-items: center; gap: 6px; }
 .info:hover, .info:focus-visible { color: var(--blue); border-color: var(--blue-line); outline: none; }
 .info::after { content: attr(data-tip); display: none; position: absolute; z-index: 40; left: -8px; top: calc(100% + 8px); width: 280px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-1); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); color: var(--text-secondary); font: 600 13px/1.4 var(--body); letter-spacing: 0; text-align: left; text-transform: none; }
 .info:hover::after, .info:focus::after { display: block; }
