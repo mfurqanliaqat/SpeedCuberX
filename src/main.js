@@ -280,6 +280,7 @@ for (const el of [document.querySelector('.side-nav'), $('#player')]) {
     if (b) showView(b.dataset.view, 'steps' in b.dataset ? lastStep : b.dataset.train);
   });
 }
+document.addEventListener('open-step', (e) => showView('cfop', e.detail)); // a drill page sends you to a timed step
 // The CFOP entry opens a menu beside the sidebar. The sidebar scrolls, so the
 // menu is placed on the window instead; it closes once something is picked.
 const cfopMenu = $('#cfop-menu'), flyout = cfopMenu.querySelector('.flyout');
