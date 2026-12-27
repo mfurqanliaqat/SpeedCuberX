@@ -63,7 +63,7 @@ Only the first one is tested by the author; reports about the others are welcome
 - `src/session.js`: scramble → inspection → solve flow, split detection, timing from the cube's clock (csTimer-style linear fit).
 - `src/gan.js`: wrapper over [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth).
 - `src/view3d.js`: three.js cube; `src/net.js`: flat net and case diagrams.
-- `src/style.css`: also holds the shared form controls: `<input type="checkbox" class="switch">` and `<select class="select">`. Use these instead of plain checkboxes and selects.
+- `src/style.css`: also holds the shared form controls: `<input type="checkbox" class="switch">`, `<select class="select">` and the info tip `<button class="info" data-tip="…">i</button>`. Use these instead of plain checkboxes and selects.
 - `electron/main.cjs`: window, auto-selects the cube instead of Chrome's picker, grants the user gesture for auto-connect.
 
 In dev, `__debug.fakeCube()` then `__debug.turns("R U R' U'")` in DevTools simulates a cube.
