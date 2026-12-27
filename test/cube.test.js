@@ -4,6 +4,7 @@ import Solver from '../src/vendor/cubejs.js';
 const { toKociembaFacelets } = createRequire(import.meta.url)('gan-web-bluetooth');
 import { Cube, SOLVED, SLOTS, invertAlg, parseAlg, formatMove } from '../src/cube.js';
 import { allSets, casesOf } from '../src/methods.js';
+import { caseHelp } from '../src/caseHelp.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
@@ -399,6 +400,36 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
     }
   });
 }
+
+test('help card: every case has its texts, and the holding hints match the cube model', () => {
+  const all = allSets().flatMap(casesOf);
+  for (const c of all) {
+    const h = caseHelp(c);
+    assert.ok(h.spot && h.hold && h.when && h.turns > 0, `${c.id} has help`);
+  }
+  // Top face as seen from above (row 1 = back), then the top row of each side. 'U' is the top colour.
+  const look = (id) => {
+    const f = new Cube().apply(invertAlg(all.find((c) => c.id === id).alg)).toString();
+    const side = (x) => f.slice('URFDLB'.indexOf(x) * 9, 'URFDLB'.indexOf(x) * 9 + 3);
+    return { top: f.slice(0, 9), F: side('F'), R: side('R'), B: side('B'), L: side('L') };
+  };
+  const up = (id, ...at) => at.every((i) => look(id).top[i] === 'U');
+  assert.ok(up('oll-line', 3, 5) && !up('oll-line', 1) && !up('oll-line', 7), 'line lies left to right');
+  assert.ok(up('oll-l', 5, 7) && !up('oll-l', 1) && !up('oll-l', 3), 'L at the front and right');
+  assert.ok(up('oll-sune', 6) && look('oll-sune').F[2] === 'U', 'Sune: corner front left, front right faces you');
+  assert.ok(up('oll-antisune', 2) && look('oll-antisune').F[0] === 'U', 'Antisune: corner back right, front left faces you');
+  assert.ok(look('oll-h').L[0] + look('oll-h').L[2] + look('oll-h').R[0] + look('oll-h').R[2] === 'UUUU', 'H: pairs left and right');
+  assert.ok(look('oll-pi').L[0] + look('oll-pi').L[2] === 'UU', 'Pi: pair on the left');
+  assert.ok(up('oll-headlights', 0, 2) && look('oll-headlights').F === 'UFU', 'Headlights: corners at the back, pair facing you');
+  assert.ok(up('oll-t', 2, 8) && look('oll-t').F[0] === 'U' && look('oll-t').B[2] === 'U', 'T: corners on the right');
+  assert.ok(up('oll-bowtie', 2, 6) && look('oll-bowtie').F[2] === 'U', 'Bowtie: front left and back right');
+  assert.ok(look('pll-a').B[0] === look('pll-a').B[2] && look('pll-a').F[0] !== look('pll-a').F[2], 'Aa: headlights at the back');
+  for (const x of 'FRBL') assert.notEqual(look('pll-y')[x][0], look('pll-y')[x][2], 'Y: no headlights');
+  assert.ok(look('pll-ua').B === 'BBB' && look('pll-ua').F[1] === 'R', 'Ua: bar at the back, front edge belongs right');
+  assert.ok(look('pll-ub').B === 'BBB' && look('pll-ub').F[1] === 'L', 'Ub: bar at the back, front edge belongs left');
+  assert.ok(look('pll-h').F[1] === 'B' && look('pll-h').R[1] === 'L', 'H: edges belong opposite');
+  assert.ok(look('pll-z').F[1] === 'R' && look('pll-z').R[1] === 'F', 'Z: front edge belongs right');
+});
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall passed');
