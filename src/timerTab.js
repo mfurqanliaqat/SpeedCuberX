@@ -3,7 +3,7 @@ import { Cube } from './cube.js';
 import { netSvg } from './net.js';
 import { PHASES, fmt, average, best, effective, phaseAverages, phaseDurations, coachingTip, trainOf, TRAIN_LABEL } from './stats.js';
 import { TRAINING } from './session.js';
-import { movesHtml, glow, clockLoop, held, restView, fixesOf } from './ui.js';
+import { movesHtml, glow, clockLoop, held, restView, solveView, fixesOf } from './ui.js';
 import { now } from './gan.js';
 import { randomScramble } from './scramble.js';
 
@@ -126,8 +126,6 @@ export class TimerTab {
     this.render();
   }
 
-  setSolveView(name) { this.solveView = name; this.render(); }
-
   /** Animate a move on the 3D cube (state comes from the session model). */
   animate(e) {
     this.view.turn(e.move[0], e.direction ? 3 : 1, this.session.cube.toString());
@@ -218,7 +216,7 @@ export class TimerTab {
     const s = this.session, connected = this.isConnected();
     this.pokeClock();
     if (!this.view.anim) this.view.setState(s.cube.toString());
-    this.view.orient(s.mode === 'solving' || s.mode === 'ready' ? this.solveView : restView());
+    this.view.orient(s.mode === 'solving' || s.mode === 'ready' ? solveView() : restView());
     this.$('net').innerHTML = netSvg(s.cube.toString(), GAN_SCHEME);
     this.$('skip-btn').disabled = !connected;
     this.$('asis-btn').disabled = s.cube.isSolved();

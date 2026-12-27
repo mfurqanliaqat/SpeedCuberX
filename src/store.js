@@ -7,8 +7,8 @@ const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 export const DEFAULT_SETTINGS = {
   inspection: true,
-  solveView: 'yellow-top',
-  yellowUp: false, // hold yellow on top for scramble and setup moves too
+  // How the cube is held: holdTop / holdFront (cube faces, U = white, F = green) and holdFlip
+  // (turned over while solving). Filled in by settings.get(), also from the two older settings.
   autoConnect: true,
   autoUpdate: true, // look for a new version when the app opens
   training: 'full', // phased training tab on the Timer
@@ -16,7 +16,16 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const settings = {
-  get() { return { ...DEFAULT_SETTINGS, ...read('settings', {}) }; },
+  get() {
+    const s = { ...DEFAULT_SETTINGS, ...read('settings', {}) };
+    if (s.holdTop == null) {
+      // Before the hold could be picked freely: "yellow on top" and a cube view for solving.
+      s.holdTop = s.yellowUp ? 'D' : 'U';
+      s.holdFront = 'F';
+      s.holdFlip = (s.solveView !== 'white-top') !== !!s.yellowUp;
+    }
+    return s;
+  },
   set(patch) { write('settings', { ...this.get(), ...patch }); },
 };
 

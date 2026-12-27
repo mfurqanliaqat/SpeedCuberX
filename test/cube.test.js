@@ -9,6 +9,7 @@ import { bestWhiteCross } from '../src/cross.js';
 import { AlgGuide } from '../src/guide.js';
 import { caseTarget, stepDone, recognise } from '../src/algCase.js';
 import { randomScramble, ScrambleTracker, simplify } from '../src/scramble.js';
+import { hold, frame, frontsFor, held, cubeNames, restView, solveView, validHold } from '../src/hold.js';
 
 let failed = 0;
 const test = (name, fn) => {
@@ -276,6 +277,41 @@ test('recognise: finds the case on the cube and the turns that finish its step',
   assert.equal(recognise(SOLVED).error, 'solved');
   assert.equal(recognise(new Cube().apply('R').toString()).error, 'f2l');
   assert.equal(recognise(new Cube().apply('D').toString()).error, 'turn'); // yellow layer turned
+});
+
+test('hold: any top and front is a real way to hold the cube', () => {
+  // Every whole-cube turn, as position → cube face (centre "colours" are the face names).
+  const turns = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap((a) => ['', 'y', 'y2', "y'"].map((b) => `${a} ${b}`.trim()));
+  const real = new Set(turns.map((t) => {
+    const c = new Cube().apply(t);
+    return JSON.stringify(Object.fromEntries(['U', 'D', 'F', 'B', 'R', 'L'].map((p) => [p, c.center(p)])));
+  }));
+  assert.equal(real.size, 24);
+  const picked = new Set();
+  for (const top of ['U', 'D', 'F', 'B', 'R', 'L']) {
+    assert.equal(frontsFor(top).length, 4);
+    for (const front of frontsFor(top)) {
+      const at = frame(top, front);
+      assert.ok(real.has(JSON.stringify(at)), `${top} on top, ${front} in front is a turn of the cube, not a mirror image`);
+      picked.add(JSON.stringify(at));
+      Object.assign(hold, { top, front });
+      assert.equal(cubeNames(held("R U R' U' F2 D L B'")), "R U R' U' F2 D L B'", 'renaming goes both ways');
+    }
+  }
+  assert.equal(picked.size, 24);
+  // Yellow on top, green in front is the cube turned over sideways (z2).
+  Object.assign(hold, { top: 'D', front: 'F', flip: false });
+  assert.equal(held("U R F' L2 D B"), "D L F' R2 U B");
+  assert.deepEqual(restView(), { R: 'L', U: 'D', F: 'F' });
+  assert.deepEqual(solveView(), restView());
+  // White on top, turned over for solving: yellow on top, green still in front.
+  Object.assign(hold, { top: 'U', front: 'F', flip: true });
+  assert.equal(held("U R F'"), "U R F'");
+  assert.deepEqual(restView(), { R: 'R', U: 'U', F: 'F' });
+  assert.deepEqual(solveView(), { R: 'L', U: 'D', F: 'F' });
+  assert.deepEqual(validHold('R', 'L'), { top: 'R', front: 'F' });
+  assert.deepEqual(validHold('F', 'F'), { top: 'F', front: 'U' });
+  assert.deepEqual(validHold(undefined, undefined), { top: 'U', front: 'F' });
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
