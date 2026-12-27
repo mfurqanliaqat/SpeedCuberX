@@ -5,6 +5,7 @@ import { HistoryTab } from './historyTab.js';
 import { LearnTab } from './learnTab.js';
 import { ReverseDrill, MuscleDrill, AlgDrill } from './drills.js';
 import { glow, hold } from './ui.js';
+import { initUpdates } from './update.js';
 import { game } from './game.js';
 import { AchievementsTab } from './achievementsTab.js';
 import '@fontsource-variable/fredoka';
@@ -34,7 +35,7 @@ let battery = null, wantConnected = false, retryTimer = null;
 
 function askMac(name) {
   const dlg = $('#mac-dialog');
-  dlg.querySelector('h2').textContent = `Address for ${name}`;
+  dlg.querySelector('h2').textContent = `One more step for ${name}`;
   dlg.querySelector('input').value = '';
   dlg.showModal();
   return new Promise((resolve) => {
@@ -50,7 +51,7 @@ const link = new GanLink({
   onStatus({ state, name, error, detail }) {
     pill.className = 'pill ' + state;
     connText.textContent = state === 'connected' ? name + (battery != null ? ` · ${battery}%` : '')
-      : state === 'connecting' ? detail || 'Looking for cube…' : error ? 'Not connected · ' + shortError(error) : 'Not connected';
+      : state === 'connecting' ? detail || 'Looking for your cube…' : error ? friendlyError(error) : 'Not connected';
     connectBtn.textContent = state === 'connected' ? 'Disconnect' : 'Connect cube';
     connectBtn.disabled = state === 'connecting';
     if (state === 'connected') sessionStorage.setItem('connectedOnce', '1');
@@ -86,10 +87,13 @@ const link = new GanLink({
 let pendingSync = false;
 let stale = false; // cube turned outside the CFOP view: its scramble needs redoing
 
-function shortError(msg) {
-  if (/cancel|NotFound|No device/i.test(msg)) return 'cube not found, is it awake?';
-  if (/MAC/i.test(msg)) return 'cube address missing';
-  return msg.slice(0, 60);
+/** What to tell the user when connecting fails: plain words, and what to do next. */
+function friendlyError(msg) {
+  console.warn('Cube connection failed:', msg);
+  if (/cancel|NotFound|No device/i.test(msg)) return 'No cube found. Give it a turn to wake it up.';
+  if (/MAC/i.test(msg)) return 'Setup not finished. Press Connect cube to try again.';
+  if (/bluetooth|adapter|powered/i.test(msg)) return 'Please switch on Bluetooth on your Mac.';
+  return "Couldn't connect. Press Connect cube to try again.";
 }
 
 // Web Bluetooth needs a user gesture; the main process can grant one so the
@@ -256,11 +260,12 @@ $('#settings-btn').onclick = () => {
   form.autoConnect.checked = cfg.autoConnect;
   form.solveView.value = cfg.solveView;
   form.yellowUp.checked = cfg.yellowUp;
+  form.autoUpdate.checked = cfg.autoUpdate;
   form.theme.value = cfg.theme;
   dlg.showModal();
 };
 dlg.addEventListener('close', () => {
-  settings.set({ inspection: form.inspection.checked, autoConnect: form.autoConnect.checked, solveView: form.solveView.value, yellowUp: form.yellowUp.checked, theme: form.theme.value });
+  settings.set({ inspection: form.inspection.checked, autoConnect: form.autoConnect.checked, solveView: form.solveView.value, yellowUp: form.yellowUp.checked, autoUpdate: form.autoUpdate.checked, theme: form.theme.value });
   cfg = settings.get();
   applyTheme();
   session.inspection = cfg.inspection;
@@ -271,7 +276,7 @@ dlg.addEventListener('close', () => {
   if (turned) for (const d of Object.values(drillViews)) d.resync();
   drillViews[activeView]?.render();
 });
-$('#forget-mac-btn').onclick = (e) => { cubeMac.clear(); e.target.textContent = 'Forgotten'; };
+$('#forget-mac-btn').onclick = (e) => { cubeMac.clear(); e.target.textContent = 'Cube forgotten'; };
 $('#export-btn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 1)], { type: 'application/json' }));
@@ -289,14 +294,15 @@ $('#import-btn').onclick = () => {
       solves.save(merged);
       list = merged;
       timer.render();
-      $('#import-btn').textContent = `Imported ${merged.length - ids.size}`;
+      $('#import-btn').textContent = `${merged.length - ids.size} solves added`;
     } catch {
-      $('#import-btn').textContent = 'Not a solves file';
+      $('#import-btn').textContent = "Couldn't read that file";
     }
   };
   input.click();
 };
 
+initUpdates(cfg.autoUpdate);
 warmUpSolver();
 warmUpCross();
 if (cfg.autoConnect && window.native) connect(true);

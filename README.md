@@ -24,6 +24,12 @@ npm run dist     # builds release/mac-arm64/SpeedCuber356.app
 npm test         # cube model + algorithm checks
 ```
 
+## Updates
+
+The installed app looks for a new release on GitHub when it opens (Settings → *Keep SpeedCuber356 up to date automatically*, on by default), downloads it, checks it against the release checksum and installs it when you quit. Settings also has **Check for updates** and, once a version is ready, **Restart to update**. The app must sit in a folder you can write to, such as Applications.
+
+To publish a release: bump the version, `npm run dist`, zip `release/mac-arm64/SpeedCuber356.app` as `SpeedCuber356-<version>-mac-arm64.zip` and attach it to a GitHub release tagged `v<version>`.
+
 If `npm install` skips Electron's download (install scripts disabled), run `node node_modules/electron/install.js`.
 
 ## Connecting the cube

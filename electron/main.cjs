@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, session } = require('electron');
 const path = require('node:path');
+const updater = require('./updater.cjs');
 
 // Lets gan-web-bluetooth read the cube's address from its advertisement
 // (watchAdvertisements), so you usually don't have to type it.
@@ -111,5 +112,19 @@ function createWindow() {
 }
 
 app.whenReady().then(createWindow);
-// The native BLE module can keep the process alive, so exit hard.
-app.on('window-all-closed', () => app.exit(0));
+// Quitting (Cmd+Q or last window closed). A downloaded update is swapped in
+// once the process is gone. The native BLE module deadlocks Electron's normal
+// shutdown, app.exit() included, so save what the window stored and end the
+// process directly.
+let quitting = false;
+function quit(relaunch = false) {
+  if (quitting) return;
+  quitting = true;
+  updater.apply(relaunch);
+  for (const w of BrowserWindow.getAllWindows()) w.destroy();
+  session.defaultSession.flushStorageData();
+  setTimeout(() => process.kill(process.pid, 'SIGKILL'), 300);
+}
+app.on('will-quit', (e) => { e.preventDefault(); quit(); });
+app.on('window-all-closed', () => quit());
+updater.onRestart(() => quit(true));

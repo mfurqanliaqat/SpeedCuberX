@@ -26,7 +26,7 @@ export class GanLink {
         const saved = cubeMac.get(device.name);
         if (saved) return saved;
         if (isFallback) return this.askMac(device.name);
-        this.onStatus({ state: 'connecting', detail: 'Reading cube address… keep turning the cube' });
+        this.onStatus({ state: 'connecting', detail: 'Give your cube a few turns…' });
         return (await window.native?.scanCubeMac(device.name)) || null;
       });
       this.conn = conn;
