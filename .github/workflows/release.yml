@@ -1,0 +1,102 @@
+# Publishes a release when a merge to main changes the version in package.json
+# and no release with that version exists yet. Everything else merges without
+# releasing.
+#
+# The signing key and the Apple key live in the "release" environment, which
+# waits for the owner's approval before each run. They are handed to the
+# signing step only: installing and building run without them.
+#
+# Secrets of the "release" environment:
+#   MAC_CERT_P12        Developer ID Application certificate with its key, base64 of the .p12
+#   MAC_CERT_PASSWORD   password of that .p12
+#   APPLE_API_KEY_P8    App Store Connect API key (the .p8 file's text), for Apple's check
+#   APPLE_API_KEY_ID    its key id
+#   APPLE_API_ISSUER    its issuer id
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: New version?
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      needed: ${{ steps.v.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Build, sign and publish
+    needs: check
+    if: needs.check.outputs.needed == 'true'
+    runs-on: macos-15 # Apple silicon
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx vite build
+
+      - name: Sign and have Apple check it
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple.p8"
+          APPLE_API_KEY="$RUNNER_TEMP/apple.p8" npx electron-builder --mac --dir --publish never
+          rm -f "$RUNNER_TEMP/apple.p8"
+
+      - name: Check the app and zip it
+        run: |
+          app=release/mac-arm64/SpeedCuberX.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute "$app"
+          ditto -c -k --keepParent "$app" "release/SpeedCuberX-$VERSION-mac-arm64.zip"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "release/SpeedCuberX-$VERSION-mac-arm64.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "SpeedCuberX $VERSION" --generate-notes

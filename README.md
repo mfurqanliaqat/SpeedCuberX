@@ -30,7 +30,9 @@ npm test         # cube model + algorithm checks
 
 The installed app looks for a new release on GitHub when it opens (Preferences → *Update automatically*, on by default), downloads it, checks it against the release checksum and installs it when you quit. Preferences also has **Check for updates** and, once a version is ready, **Restart to update**. The app must sit in a folder you can write to, such as Applications.
 
-To publish a release: bump the version, run `npm run release` (builds the app signed with the Developer ID certificate, has Apple notarize it and writes `release/SpeedCuberX-<version>-mac-arm64.zip`), then attach that zip to a GitHub release tagged `v<version>`. `scripts/release.sh` lists what the Mac needs for signing.
+To publish a release: merge a change of the version in `package.json` to main. The Release workflow (`.github/workflows/release.yml`) then builds, signs, has Apple check and publishes it, after the owner approves the run; the signing secrets it needs are listed at the top of that file.
+
+By hand, from a Mac that holds the certificate: bump the version, run `npm run release` (builds the app signed with the Developer ID certificate, has Apple notarize it and writes `release/SpeedCuberX-<version>-mac-arm64.zip`), then attach that zip to a GitHub release tagged `v<version>`. `scripts/release.sh` lists what the Mac needs for signing.
 
 If `npm install` skips Electron's download (install scripts disabled), run `node node_modules/electron/install.js`.
 
