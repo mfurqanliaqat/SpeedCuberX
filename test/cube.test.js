@@ -315,6 +315,42 @@ test('hold: any top and front is a real way to hold the cube', () => {
   assert.deepEqual(validHold(undefined, undefined), { top: 'U', front: 'F' });
 });
 
+test('every case of every set: set up, done by its algorithm, and by the guided turns', () => {
+  for (const set of allSets()) for (const a of casesOf(set)) {
+    for (let auf = 0; auf < 4; auf++) {
+      const start = new Cube(caseTarget(a.goal, a.alg, auf));
+      assert.equal(start.center('U'), 'U', `${a.id}: white stays the cube's U face`);
+      assert.ok(!stepDone(start, a.goal), `${a.id}: the case is not already done`);
+      if (a.goal === 'f2l') assert.ok(start.phases('U').cross, `${a.id}: the cross stays solved`);
+      else assert.ok(start.phases('U').f2l, `${a.id}: first two layers stay solved`);
+      assert.ok(stepDone(start.clone().apply(`z2 ${"U' ".repeat(auf)}${a.alg} z2`), a.goal), `${a.id}: the algorithm reaches its goal`);
+      if (auf) continue;
+      const g = new AlgGuide(a.alg), cube = start.clone();
+      const feed = (face, amount) => { g.push(face, amount); cube.turn(face, amount); };
+      while (!g.done()) {
+        const st = g.steps[g.index];
+        for (const [f, owed] of Object.entries({ ...st.owed })) {
+          if (owed === 3) feed(f, 3);
+          else for (let k = 0; k < owed; k++) feed(f, 1);
+        }
+      }
+      assert.equal(g.mistakes, 0, a.id);
+      assert.ok(stepDone(cube, a.goal), `${a.id}: the guided turns reach the goal`);
+    }
+  }
+});
+
+test('recognise: with the full sets picked, finds full OLL and PLL cases', () => {
+  const full = allSets().filter((x) => x.level === 'full' && x.kind !== 'f2l').flatMap(casesOf);
+  for (const a of full) for (let auf = 0; auf < 4; auf++) {
+    const start = new Cube(caseTarget(a.goal, a.alg, auf)), found = recognise(start.toString(), full);
+    assert.ok(!found.error, `${a.id}: ${found.error}`);
+    assert.equal(found.goal, a.goal, a.id);
+    const end = start.clone().apply(`z2 ${found.moves} z2`);
+    assert.ok(['', 'U', 'U2', "U'"].some((u) => stepDone(end.clone().apply(`z2 ${u} z2`), a.goal)), `${a.id}: the moves reach the goal`);
+  }
+});
+
 // ---- Full CFOP: every algorithm does its job, and each set is complete ----
 {
   const dotP = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
