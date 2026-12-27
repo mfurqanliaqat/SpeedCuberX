@@ -9,7 +9,8 @@ The sidebar has three groups:
   - **Muscle training:** finger-trick drills (sexy move, sledgehammer, Sune…), 6 reps per set, timed with turns per second.
   - **Case training:** timed recall of CFOP cases. Pick the sets (F2L, 2-look or full OLL and PLL); the app sets up a random case on your cube and times the algorithm. Times are kept per case.
 - **CFOP:** Full solve, Cross, F2L, OLL, PLL. Live 3D cube, guided scramble with arrows and a red glow on wrong turns, automatic splits, pause (Space) and restart (trace back or shortest way). F2L/OLL/PLL set up a random practice case from whatever state your cube is in.
-- **Progress:** History (chart, +2/DNF, replay) and Learn (roadmap, 16 algorithms with demos).
+- **Learn:** a guide through CFOP, one chapter per step: Cross, F2L (41 cases), OLL (2-look and all 57) and PLL (2-look and all 21), each case with a demo and a guided try on your cube.
+- **Progress:** History (chart, +2/DNF, replay) and Achievements.
 
 Cube already scrambled? The app notices when you connect (or press **Solve as is**) and times your solve from its current state, saved under the mode you're in.
 
