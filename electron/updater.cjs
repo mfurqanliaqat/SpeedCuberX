@@ -18,7 +18,7 @@ const { promisify } = require('node:util');
 const run = promisify(execFile);
 
 const REPO = 'mfurqanliaqat/SpeedCuber356';
-const APP_ID = 'de.youvendo.speedcuber356';
+const APP_ID = 'com.madmanapps.speedcuber356';
 const ASSET = new RegExp(`-mac-${process.arch}\\.zip$`);
 const HEADERS = { 'User-Agent': 'SpeedCuber356' };
 
@@ -72,6 +72,17 @@ async function latest() {
   return { version: String(rel.tag_name).replace(/^v/, ''), asset: (rel.assets || []).find((a) => ASSET.test(a.name)) };
 }
 
+/** The Apple developer team that signed `bundle`, or null if it is not signed by one. */
+async function teamOf(bundle) {
+  try {
+    const { stderr } = await run('/usr/bin/codesign', ['-dv', bundle]);
+    const team = /^TeamIdentifier=(.+)$/m.exec(stderr)?.[1];
+    return team && team !== 'not set' ? team : null;
+  } catch {
+    return null;
+  }
+}
+
 const plist = async (bundle, key) =>
   (await run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents', 'Info.plist')])).stdout.trim();
 
@@ -105,6 +116,12 @@ async function stage(version, asset) {
     if (!fs.existsSync(fresh)) throw new Error('the download does not contain the app');
     if ((await plist(fresh, 'CFBundleIdentifier')) !== APP_ID || (await plist(fresh, 'CFBundleShortVersionString')) !== version) {
       throw new Error('the download is not the expected app version');
+    }
+    // A signed app only accepts an update with an intact signature from the same developer.
+    const team = await teamOf(bundlePath());
+    if (team) {
+      await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', fresh]);
+      if ((await teamOf(fresh)) !== team) throw new Error('the download is signed by someone else');
     }
     staged = { version, app: fresh, dir };
   } catch (err) {

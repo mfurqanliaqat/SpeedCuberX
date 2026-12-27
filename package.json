@@ -3,7 +3,7 @@
   "productName": "SpeedCuber356",
   "private": true,
   "license": "MIT",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -11,6 +11,7 @@
     "build": "vite build",
     "start": "vite build && electron .",
     "dist": "vite build && electron-builder --mac --dir",
+    "release": "sh scripts/release.sh",
     "icon": "sh scripts/icon.sh",
     "test": "node test/cube.test.js"
   },
@@ -27,7 +28,7 @@
   },
   "description": "Speedcubing trainer for GAN smart cubes",
   "build": {
-    "appId": "de.youvendo.speedcuber356",
+    "appId": "com.madmanapps.speedcuber356",
     "productName": "SpeedCuber356",
     "directories": {
       "output": "release"
@@ -41,7 +42,10 @@
       "icon": "build/icon.icns",
       "category": "public.app-category.education",
       "target": "dir",
-      "identity": null,
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true,
       "extendInfo": {
         "NSBluetoothAlwaysUsageDescription": "SpeedCuber356 connects to your smart cube over Bluetooth."
       }
