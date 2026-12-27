@@ -171,7 +171,10 @@ const historyTab = new HistoryTab($('#tab-history'), {
   update: (id, patch) => { solves.update(id, patch); list = solves.all(); timer.render(); },
   remove: (id) => { solves.remove(id); list = solves.all(); timer.render(); },
 });
-const learn = new LearnTab($('#tab-learn'), { getSolves: () => list });
+const learn = new LearnTab($('#tab-learn'), {
+  getSolves: () => list,
+  practise: (id) => { showView('algs'); drillViews.algs.practise(id); },
+});
 const achievements = new AchievementsTab($('#tab-achievements'));
 
 // Player card: level ring, title, XP, streak and today's goal.
