@@ -3,7 +3,7 @@
 
 export const OLL_EDGES = [
   { id: 'oll-line', name: 'Line', alg: "F R U R' U' F'", note: 'Hold the line horizontally.' },
-  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'", note: 'Hold the L in the back-left.' },
+  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'", note: 'Hold the L at the front and right.' },
   { id: 'oll-dot', name: 'Dot', alg: "F R U R' U' F' f R U R' U' f'", note: 'Line, then L.' },
 ];
 

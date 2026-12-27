@@ -5,6 +5,7 @@ import { scrambleTo } from './solver.js';
 import { TRIGGERS } from './algs.js';
 import { METHODS, allSets, casesOf } from './methods.js';
 import { caseSvg } from './net.js';
+import { caseHelp } from './caseHelp.js';
 import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { movesHtml, glow, clockLoop, held, cubeNames, restView, restText, fixesOf } from './ui.js';
@@ -381,6 +382,29 @@ export class AlgDrill extends DrillView {
    */
   guideOn() { return !!this.found || !!this.teach; }
 
+  /** The Help card: what the case at hand is, how to spot and hold it, when it comes up, and tips. */
+  openHelp() {
+    const c = this.case, h = caseHelp(c);
+    const dlg = this.helpDialog ??= document.body.appendChild(Object.assign(document.createElement('dialog'), { className: 'help-dialog' }));
+    const part = (title, body) => (body ? `<section><h4>${title}</h4>${body}</section>` : '');
+    dlg.innerHTML = `<form method="dialog">
+      <header>${caseSvg(new Cube().apply(invertAlg(c.alg)).toString(), c.kind)}
+        <div><small>${c.set}${c.group ? ` · ${c.group}` : ''}</small><h2>${c.name}</h2>
+          <code>${c.alg}</code><span class="muted">${h.turns} turns</span></div></header>
+      ${part('How to spot it', h.spot && `<p>${h.spot}</p>`)}
+      ${part('How to hold it', `<p>${h.hold}</p>`)}
+      ${part('When it comes up', `<p>${h.when}</p>`)}
+      ${part('Tips', h.tips.length ? `<ul>${h.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : '')}
+      ${part('Finger tricks inside', h.tricks.length ? `<ul>${h.tricks.map((t) => `<li><b>${t.name}</b> <code>${t.alg}</code></li>`).join('')}</ul>` : '')}
+      <div class="row end gap">
+        ${this.phase === 'guided' ? '' : '<button class="btn" value="walk">Walk me through it</button>'}
+        <button class="btn primary" value="ok" autofocus>Got it</button>
+      </div></form>`;
+    dlg.onclose = () => { if (dlg.returnValue === 'walk') this.action('toggle-guide'); };
+    dlg.returnValue = '';
+    dlg.showModal();
+  }
+
   /** The moves to walk through: the algorithm, plus any U turns a recognised case needs around it. */
   moves() { return this.found?.moves ?? this.case.alg; }
 
@@ -442,6 +466,7 @@ export class AlgDrill extends DrillView {
     if (act === 'skip') this.nextCase();
     if (act === 'retry') this.nextCase(true);
     if (act === 'toggle-alg') { this.opts.showAlg = !this.opts.showAlg; drills.set('alg-opts', this.opts); }
+    if (act === 'help') return this.openHelp();
     if (act === 'toggle-guide') {
       this.teach = !this.guideOn();
       if (this.phase !== 'running') this.nextCase(true);
@@ -561,11 +586,11 @@ export class AlgDrill extends DrillView {
     // Start over: once the case is set up and at least one turn has been made on it.
     const over = ['guided', 'ready', 'running', 'done'].includes(this.phase) && this.trace.length ? [['restart', 'Start over']] : [];
     // While a case is being taught there is no skipping to another one: do it, do it again, or time it.
-    // The guided walk belongs to Learn ("Try it on my cube") and to Recognise case; training itself has no guide button.
+    // The guided walk belongs to Learn ("Try it on my cube") and to Recognise case; in training, the Help card offers it for the case at hand.
     this.buttons(this.phase === 'done'
       ? [...over, ...(guided ? [['toggle-guide', 'Time it']] : []), ['skip', 'Next case'], ['retry', 'Same case again', 'main']]
-      : guided ? [...over, ['retry', 'New scramble'], ['toggle-guide', 'Time it', 'main']]
-        : [['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'],
+      : guided ? [['help', 'Help'], ...over, ['retry', 'New scramble'], ['toggle-guide', 'Time it', 'main']]
+        : [['help', 'Help'], ['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'],
           ...over, ['retry', 'New scramble'], ['skip', 'Next case', 'main']]);
 
     const times = drills.get('alg-times', {}), done = learned.all();
@@ -573,7 +598,7 @@ export class AlgDrill extends DrillView {
       const t = times[a.id] || [];
       const avg = t.length ? t.reduce((x, y) => x + y, 0) / t.length : null;
       return `<li class="${a.id === c.id ? 'on' : ''}" data-case="${a.id}" title="Practise this case">${caseSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
-        <b>${a.name}</b><span>${avg != null ? `avg ${fmt(avg)} · ${t.length}×` : 'new'}${done.has(a.id) ? ' · learned' : ''}</span></li>`;
+        <b>${a.name}</b><span>${[avg != null ? `avg ${fmt(avg)} · ${t.length}×` : '', done.has(a.id) ? 'learned' : ''].filter(Boolean).join(' · ')}</span></li>`;
     };
     this.$('side').innerHTML = `
       <div class="card set-card"><h3>What to train</h3>

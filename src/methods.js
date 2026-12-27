@@ -68,8 +68,8 @@ export const METHODS = [
   },
 ];
 
-/** Every case of a set, each with its group's (or the set's) goal and the set's kind. */
-export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal })));
+/** Every case of a set, each with its group's (or the set's) goal, the set's kind, and the titles of its group and set. */
+export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal, group: g.title, set: set.title })));
 
 export const method = (id) => METHODS.find((m) => m.id === id);
 export const allSets = (m = METHODS[0]) => m.steps.flatMap((s) => s.sets);
