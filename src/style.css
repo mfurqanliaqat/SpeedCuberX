@@ -516,12 +516,19 @@ dialog input[type=checkbox] { accent-color: var(--green); }
 dialog select, dialog input[name=mac] { background: var(--surface-2); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; width: 100%; }
 dialog input[name=mac] { font-family: var(--display); font-weight: 800; user-select: text; }
 
+/* Each page is two columns that scroll on their own: the centre and the right panel. */
+.timer-layout, .drill-layout, .history-layout, .learn-layout { height: 100%; align-items: stretch; }
+.timer-layout > *, .drill-layout > *, .history-layout > *, .learn-layout > * { min-height: 0; overflow: auto; }
+.panel.right, .sticky-col { position: static; padding-right: 4px; scrollbar-width: thin; }
+.panel.right > *, .sticky-col > * { flex-shrink: 0; }
+.panel.right > .recent-card { min-height: 180px; }
 @media (max-width: 1280px) {
   .timer-layout { grid-template-columns: minmax(0, 1fr) 280px; }
   .clock .time { font-size: 76px; }
 }
 @media (max-width: 980px) {
   .timer-layout, .drill-layout, .history-layout, .learn-layout { grid-template-columns: 1fr; height: auto; }
+  .timer-layout > *, .drill-layout > *, .history-layout > *, .learn-layout > * { overflow: visible; }
   .cube-stage { min-height: 360px; }
   .roadmap { grid-template-columns: repeat(2, 1fr); }
 }
