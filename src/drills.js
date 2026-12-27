@@ -6,7 +6,7 @@ import { SECTIONS, TRIGGERS } from './algs.js';
 import { llSvg } from './net.js';
 import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
-import { movesHtml, glow, clockLoop, held, restView, restText, fixesOf } from './ui.js';
+import { movesHtml, glow, clockLoop, held, cubeNames, restView, restText, fixesOf } from './ui.js';
 import { now } from './gan.js';
 import { AlgGuide } from './guide.js';
 import { caseTarget, stepDone, recognise } from './algCase.js';
@@ -232,7 +232,7 @@ export class MuscleDrill extends DrillView {
   newSet() {
     this.anchor = this.getCube().toString();
     // Triggers are written for the hold; the tracker follows the cube's own face names.
-    this.seq = held(`${this.trigger.alg} `.repeat(this.trigger.reps).trim());
+    this.seq = cubeNames(`${this.trigger.alg} `.repeat(this.trigger.reps).trim());
     this.tracker = new ScrambleTracker(this.seq);
     this.startT = null;
   }

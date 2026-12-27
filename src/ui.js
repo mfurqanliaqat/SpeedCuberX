@@ -1,20 +1,8 @@
 // Pieces shared by every view that guides moves on the cube.
 
-/**
- * How the cube is held while following scramble and setup moves. The cube
- * names its faces white = U, green = F; with `yellowUp` (a setting) it is
- * held yellow on top instead, so moves are shown for that hold: z2 swaps
- * U with D and R with L, and leaves the turn directions alone.
- */
-export const hold = { yellowUp: false };
-const Z2 = { U: 'D', D: 'U', R: 'L', L: 'R' };
+import { held } from './hold.js';
 
-/** Face turns in the cube's own names, renamed for the hold (and back: it is its own inverse). */
-export const held = (alg) => (hold.yellowUp ? alg.replace(/[UDRL]/g, (f) => Z2[f]) : alg);
-
-/** Orientation of the 3D cube while it is not being solved. */
-export const restView = () => (hold.yellowUp ? 'yellow-top' : 'white-top');
-export const restText = () => `${hold.yellowUp ? 'yellow' : 'white'} on top, green in front`;
+export { hold, held, cubeNames, restView, solveView, restText } from './hold.js';
 
 /** Undo moves for a tracker, named for the hold. An AlgGuide already names them that way. */
 export const fixesOf = (t) => (t.hint ? t.fixes() : t.fixes().map(held));

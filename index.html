@@ -49,42 +49,72 @@
     <section id="tab-history" class="tab"></section>
     <section id="tab-learn" class="tab"></section>
     <section id="tab-achievements" class="tab"></section>
-  </main>
+    <section id="tab-settings" class="tab">
+      <form class="settings" autocomplete="off">
+        <h1>Settings</h1>
 
-  <dialog id="settings-dialog">
-    <form method="dialog">
-      <h2>Settings</h2>
-      <label class="row"><input type="checkbox" name="inspection" /> 15-second inspection (WCA +2 / DNF)</label>
-      <label class="row"><input type="checkbox" name="autoConnect" /> Connect to the cube when the app opens</label>
-      <label class="row col">Theme
-        <select name="theme">
-          <option value="system">Same as macOS</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark (slate teal)</option>
-        </select>
-      </label>
-      <label class="row"><input type="checkbox" name="yellowUp" /> Always keep yellow on top (scramble and setup moves are shown for that hold)</label>
-      <label class="row col">Cube view while solving
-        <select name="solveView">
-          <option value="yellow-top">Yellow on top, green front (white cross on bottom)</option>
-          <option value="white-top">White on top, green front</option>
-        </select>
-      </label>
-      <div class="row gap">
-        <button type="button" class="btn" id="export-btn">Export solves</button>
-        <button type="button" class="btn" id="import-btn">Import solves</button>
-        <button type="button" class="btn" id="forget-mac-btn">Forget my cube</button>
-      </div>
-      <div id="update-box" hidden>
-        <label class="row"><input type="checkbox" name="autoUpdate" /> Keep SpeedCuberX up to date automatically</label>
-        <div class="row gap">
-          <button type="button" class="btn" id="update-btn">Check for updates</button>
-          <span class="muted" id="update-status"></span>
+        <div class="card">
+          <h3>Choose side</h3>
+          <p class="muted">Pick the colour you hold on top, then the colour facing you. Scramble and setup moves are shown for this hold.</p>
+          <div class="side-pick">
+            <div class="side-preview" id="hold-preview"></div>
+            <div class="side-rows">
+              <div class="side-row"><b>Top</b><div class="swatches" id="top-swatches"></div></div>
+              <div class="side-row"><b>Front</b><div class="swatches" id="front-swatches"></div></div>
+              <p class="muted" id="hold-text"></p>
+            </div>
+          </div>
+          <label class="row-check"><input type="checkbox" name="holdFlip" /> Turn the cube over for solving, so the cross is on the bottom</label>
         </div>
-      </div>
-      <div class="row end"><button class="btn primary" value="ok">Done</button></div>
-    </form>
-  </dialog>
+
+        <div class="card">
+          <h3>Solving</h3>
+          <label class="row-check"><input type="checkbox" name="inspection" /> 15 seconds to inspect the cube before each solve (competition rules)</label>
+        </div>
+
+        <div class="card">
+          <h3>Your cube</h3>
+          <label class="row-check"><input type="checkbox" name="autoConnect" /> Connect to the cube when the app opens</label>
+          <div class="set-row">
+            <span class="muted">Switching to another cube, or trouble connecting?</span>
+            <button type="button" class="btn small" id="forget-mac-btn">Forget my cube</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Look</h3>
+          <div class="set-row">
+            <span>Theme</span>
+            <div class="seg">
+              <button type="button" data-theme="system">Same as macOS</button>
+              <button type="button" data-theme="light">Light</button>
+              <button type="button" data-theme="dark">Dark</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Your solves</h3>
+          <div class="set-row">
+            <span class="muted">Save a copy of your solves, or bring them in from another Mac.</span>
+            <span class="set-btns">
+              <button type="button" class="btn small" id="export-btn">Export solves</button>
+              <button type="button" class="btn small" id="import-btn">Import solves</button>
+            </span>
+          </div>
+        </div>
+
+        <div class="card" id="update-box" hidden>
+          <h3>Updates</h3>
+          <label class="row-check"><input type="checkbox" name="autoUpdate" /> Keep SpeedCuberX up to date automatically</label>
+          <div class="set-row">
+            <span class="muted" id="update-status"></span>
+            <button type="button" class="btn small" id="update-btn">Check for updates</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
 
   <dialog id="mac-dialog">
     <form method="dialog">

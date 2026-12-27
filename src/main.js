@@ -6,6 +6,8 @@ import { LearnTab } from './learnTab.js';
 import { ReverseDrill, MuscleDrill, AlgDrill } from './drills.js';
 import { glow, hold } from './ui.js';
 import { initUpdates } from './update.js';
+import { SettingsTab } from './settingsTab.js';
+import { validHold } from './hold.js';
 import { game } from './game.js';
 import { AchievementsTab } from './achievementsTab.js';
 import '@fontsource-variable/fredoka';
@@ -17,7 +19,14 @@ import { warmUpCross } from './cross.js';
 const $ = (s) => document.querySelector(s);
 let list = solves.all();
 let cfg = settings.get();
-hold.yellowUp = cfg.yellowUp;
+/** Take the hold (top, front, turned over for solving) from the settings; true if it changed. */
+function applyHold() {
+  const next = { ...validHold(cfg.holdTop, cfg.holdFront), flip: !!cfg.holdFlip };
+  const changed = next.top !== hold.top || next.front !== hold.front;
+  Object.assign(hold, next);
+  return changed;
+}
+applyHold();
 let timer = null; // assigned below; session and link callbacks can fire before that
 
 const saveSolve = (record) => {
@@ -154,7 +163,6 @@ timer = new TimerTab($('#tab-timer'), {
   onManualSolve: saveSolve,
   actions,
 });
-timer.setSolveView(cfg.solveView);
 
 const historyTab = new HistoryTab($('#tab-history'), {
   getSolves: () => list,
@@ -190,9 +198,25 @@ const drillViews = {
   algs: new AlgDrill($('#tab-algs'), drillOpts),
 };
 
+// ---------- Settings page ----------
+
+const settingsTab = new SettingsTab($('#tab-settings'), {
+  get: () => cfg,
+  set(patch) {
+    settings.set(patch);
+    cfg = settings.get();
+    applyTheme();
+    session.inspection = cfg.inspection;
+    // Drills written for the hold (finger tricks) start over in the new one.
+    if (applyHold()) for (const d of Object.values(drillViews)) d.resync();
+    timer.render();
+    drillViews[activeView]?.render();
+  },
+});
+
 // ---------- Sidebar navigation ----------
 
-let activeView = null;
+let activeView = null, lastView = 'cfop';
 function showView(view, training) {
   if (view === 'cfop' && session.mode === 'solving' && training && training !== session.training) return;
   const prev = activeView;
@@ -221,8 +245,11 @@ function showView(view, training) {
   if (view === 'history') historyTab.render();
   if (view === 'learn') learn.render();
   if (view === 'achievements') achievements.render();
+  if (view === 'settings') settingsTab.render();
   document.querySelector('#player').classList.toggle('active', view === 'achievements');
-  settings.set({ view });
+  $('#settings-btn').classList.toggle('on', view === 'settings');
+  if (view === 'settings') lastView = prev && prev !== 'settings' ? prev : lastView;
+  else settings.set({ view }); // the app reopens on the last practice view, not on Settings
 }
 for (const el of [document.querySelector('.side-nav'), $('#player')]) {
   el.addEventListener('click', (e) => {
@@ -254,28 +281,8 @@ applyTheme();
 
 // ---------- Settings ----------
 
-const dlg = $('#settings-dialog'), form = dlg.querySelector('form');
-$('#settings-btn').onclick = () => {
-  form.inspection.checked = cfg.inspection;
-  form.autoConnect.checked = cfg.autoConnect;
-  form.solveView.value = cfg.solveView;
-  form.yellowUp.checked = cfg.yellowUp;
-  form.autoUpdate.checked = cfg.autoUpdate;
-  form.theme.value = cfg.theme;
-  dlg.showModal();
-};
-dlg.addEventListener('close', () => {
-  settings.set({ inspection: form.inspection.checked, autoConnect: form.autoConnect.checked, solveView: form.solveView.value, yellowUp: form.yellowUp.checked, autoUpdate: form.autoUpdate.checked, theme: form.theme.value });
-  cfg = settings.get();
-  applyTheme();
-  session.inspection = cfg.inspection;
-  const turned = hold.yellowUp !== cfg.yellowUp;
-  hold.yellowUp = cfg.yellowUp;
-  timer.setSolveView(cfg.solveView);
-  // Drills written for the hold (finger tricks) start over in the new one.
-  if (turned) for (const d of Object.values(drillViews)) d.resync();
-  drillViews[activeView]?.render();
-});
+// The gear opens Settings; pressing it again goes back to where you were.
+$('#settings-btn').onclick = () => showView(activeView === 'settings' ? lastView : 'settings');
 $('#forget-mac-btn').onclick = (e) => { cubeMac.clear(); e.target.textContent = 'Cube forgotten'; };
 $('#export-btn').onclick = () => {
   const a = document.createElement('a');
