@@ -1,6 +1,6 @@
 // The Settings page. Every change applies and is saved right away.
 import { GAN_SCHEME as SCHEME } from './view3d.js';
-import { COLOUR, OPPOSITE, frame, frontsFor, validHold } from './hold.js';
+import { COLOUR, frame, frontsFor, validHold } from './hold.js';
 
 const SIDES = ['U', 'D', 'F', 'B', 'R', 'L'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -62,9 +62,6 @@ export class SettingsTab {
     $('top-swatches').innerHTML = SIDES.map((f) => swatch('top', f, f === s.holdTop, false)).join('');
     $('front-swatches').innerHTML = SIDES.map((f) => swatch('front', f, f === s.holdFront, !fronts.includes(f))).join('');
     $('hold-preview').innerHTML = previewSvg(s.holdTop, s.holdFront);
-    const solving = s.holdFlip ? OPPOSITE[s.holdTop] : s.holdTop;
-    $('hold-text').textContent = `Scrambling: ${COLOUR[s.holdTop]} on top, ${COLOUR[s.holdFront]} in front. `
-      + `Solving: ${COLOUR[solving]} on top${s.holdFlip ? `, so ${COLOUR[s.holdTop]} is on the bottom` : ''}.`;
     this.form.theme.value = s.theme;
   }
 }

@@ -574,5 +574,4 @@ label.set-row { cursor: pointer; }
 .swatch:not(:disabled):hover { transform: translateY(-1px); }
 .swatch.on { outline: 3px solid var(--blue); outline-offset: 3px; }
 .swatch:disabled { opacity: .2; cursor: not-allowed; box-shadow: none; }
-#hold-text { margin: 0; font-size: 13px; }
 #settings-btn.on { color: var(--blue); border-color: var(--blue-line); background: var(--blue-soft); }
