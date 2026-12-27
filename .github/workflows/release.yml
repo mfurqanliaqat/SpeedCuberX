@@ -18,6 +18,9 @@ on:
   push:
     branches: [main]
     paths: [package.json]
+  # A trial run from the Actions page: builds, signs and has Apple check the
+  # app, but publishes nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -43,7 +46,9 @@ jobs:
         run: |
           version="$(node -p "require('./package.json').version")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "needed=false" >> "$GITHUB_OUTPUT"
           else
             echo "needed=true" >> "$GITHUB_OUTPUT"
@@ -94,6 +99,7 @@ jobs:
           ditto -c -k --keepParent "$app" "release/SpeedCuberX-$VERSION-mac-arm64.zip"
 
       - name: Publish the release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
