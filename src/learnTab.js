@@ -15,8 +15,9 @@ export class LearnTab {
     this.getSolves = getSolves;
     el.innerHTML = `
       <div class="learn-layout">
-        <div>
-          <div class="roadmap" id="roadmap"></div>
+        <div class="learn-main">
+          <div class="page-head"><h1>Learn</h1><p>Your path to faster solves, and the algorithms that get you there.</p></div>
+          <div class="path card" id="roadmap"></div>
           <div id="sections"></div>
         </div>
         <div class="card demo">
@@ -26,7 +27,7 @@ export class LearnTab {
             <button class="btn small" id="demo-play" disabled>Play</button>
             <button class="btn small" id="demo-reset" disabled>Reset</button>
           </div>
-          <code id="demo-alg" class="muted">Click "Show" on any card.</code>
+          <code id="demo-alg" class="muted">Pick a case to watch it.</code>
         </div>
       </div>`;
     this.$ = (id) => el.querySelector('#' + id);
@@ -36,8 +37,12 @@ export class LearnTab {
     el.addEventListener('click', (e) => {
       const card = e.target.closest('[data-alg]');
       if (!card) return;
-      if (e.target.matches('input[type=checkbox]')) { learned.toggle(card.dataset.alg); this.render(); game.check(); }
-      else if (e.target.matches('[data-show]')) { this.pick(ALL.find((a) => a.id === card.dataset.alg)); this.play(); }
+      if (e.target.closest('[data-learned]')) { learned.toggle(card.dataset.alg); this.render(); game.check(); }
+      else { this.pick(ALL.find((a) => a.id === card.dataset.alg)); this.render(); this.play(); }
+    });
+    this.$('roadmap').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-goal]');
+      if (b) { this.goal = +b.dataset.goal; this.render(); }
     });
   }
 
@@ -45,27 +50,39 @@ export class LearnTab {
     const ao12 = average(fullSolves(this.getSolves()), 12);
     const goals = [120000, 90000, 60000, 30000];
     const here = ao12 == null ? 0 : Math.max(0, goals.findIndex((g) => ao12 >= g));
-    this.$('roadmap').innerHTML = ROADMAP.map((r, i) => `
-      <div class="card ${i === here ? 'here' : ''}">
-        <div class="goal">${r.goal}</div>
-        <ul>${r.items.map((t) => `<li>${t}</li>`).join('')}</ul>
-      </div>`).join('');
+    const open = this.goal ?? here;
+    this.$('roadmap').innerHTML = `
+      <div class="path-steps">${ROADMAP.map((r, i) => `
+        <button type="button" data-goal="${i}" class="${i < here ? 'done' : ''} ${i === here ? 'here' : ''} ${i === open ? 'open' : ''}">
+          <i>${i < here ? '✓' : i + 1}</i><b>${r.goal}</b><small>${i < here ? 'Done' : i === here ? 'Your goal now' : 'Later'}</small>
+        </button>`).join('')}
+      </div>
+      <ul class="path-tips">${ROADMAP[open].items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
     const done = learned.all();
-    this.$('sections').innerHTML = SECTIONS.map((s) => `
+    this.$('sections').innerHTML = SECTIONS.map((s) => {
+      const [title, sub] = s.title.split(' · ');
+      const n = s.algs.filter((a) => done.has(a.id)).length;
+      return `
       <div class="alg-section">
-        <h3>${s.title} · ${s.algs.filter((a) => done.has(a.id)).length}/${s.algs.length} learned</h3>
+        <div class="alg-head">
+          <h3>${title}${sub ? `<small>${sub[0].toUpperCase() + sub.slice(1)}</small>` : ''}</h3>
+          <div class="xp-bar small"><i style="width:${(n / s.algs.length) * 100}%"></i></div>
+          <span>${n} / ${s.algs.length}</span>
+        </div>
         <div class="alg-grid">${s.algs.map((a) => `
-          <div class="card alg ${done.has(a.id) ? 'learned' : ''}" data-alg="${a.id}">
+          <div class="card alg ${done.has(a.id) ? 'learned' : ''} ${this.current?.id === a.id ? 'on' : ''}" data-alg="${a.id}" role="button" tabindex="0">
             ${llSvg(caseOf(a.alg), s.kind)}
-            <div class="name">${a.name}
-              <label><input type="checkbox" ${done.has(a.id) ? 'checked' : ''}/> learned</label></div>
-            <code>${a.alg}</code>
-            ${a.note ? `<div class="note">${a.note}</div>` : ''}
-            <button class="btn small" data-show>Show</button>
+            <div class="alg-text">
+              <b>${a.name}</b>
+              <code>${a.alg}</code>
+              ${a.note ? `<span class="note">${a.note}</span>` : ''}
+            </div>
+            <button type="button" class="tick" data-learned aria-pressed="${done.has(a.id)}" title="${done.has(a.id) ? 'Learned' : 'Mark as learned'}" aria-label="${done.has(a.id) ? 'Learned' : 'Mark as learned'}">✓</button>
           </div>`).join('')}
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   pick(a) {
