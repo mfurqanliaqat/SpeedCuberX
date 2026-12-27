@@ -122,6 +122,7 @@ export class CubeView {
     this.state = SOLVED;
     this.anim = null;
     this.drawnAt = 0;
+    this.say = (move) => move; // names a turn for the move label; views that follow a hold replace it
     this.wakeAt = 0;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -222,10 +223,10 @@ export class CubeView {
     this.paint();
   }
 
-  /** Animate a turn; `facelets` is the model state after the turn. */
-  turn(base, amount, facelets) {
+  /** Animate a turn; `facelets` is the model state after the turn. `flash: false` skips the move label. */
+  turn(base, amount, facelets, { flash = true } = {}) {
     this.wakeAt = performance.now();
-    this.flashMove(base, amount);
+    if (flash) this.flashMove(base, amount);
     this.finish();
     const def = MOVES[base];
     const pivot = new THREE.Group();
@@ -267,23 +268,32 @@ export class CubeView {
     const el = this.flash;
     el.classList.remove('show', 'wrong');
     if (!total) return;
-    el.textContent = formatMove({ base, amount: total });
+    el.textContent = this.say(formatMove({ base, amount: total }));
     void el.offsetWidth; // restart the animation
     el.classList.add('show');
   }
 
   wrong() { this.flash.classList.add('wrong'); }
 
-  /** Turn the whole cube for display (e.g. yellow on top while solving). */
-  orient(name) {
-    this.targetQuat.copy(ORIENTATIONS[name] || ORIENTATIONS['white-top']);
+  /**
+   * Turn the whole cube for display: a named orientation (e.g. yellow on top
+   * while solving), or any hold as { R, U, F }: where the cube's R, U and F
+   * faces are held ('L', 'D', 'F' is yellow on top).
+   */
+  orient(hold) {
+    if (typeof hold === 'string') this.targetQuat.copy(ORIENTATIONS[hold] || ORIENTATIONS['white-top']);
+    else {
+      const v = (f) => new THREE.Vector3(...MOVES[hold[f]].axis);
+      this.targetQuat.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v('R'), v('U'), v('F')));
+    }
     this.kick();
   }
 
   /**
-   * Show animated arrows for the next move ("R", "U2", "F'"), or hide them
-   * with null. One flat arrow lies on the layer's three stickers on each of
-   * the four faces beside it; the cube hides the ones facing away.
+   * Show animated arrows for the next move ("R", "U2", "F'"; also wide "r"
+   * and slice "M" moves), or hide them with null. One flat arrow lies on each
+   * turning layer's three stickers on each of the four faces beside it; the
+   * cube hides the ones facing away.
    */
   setHint(move) {
     const key = move || '';
@@ -296,7 +306,9 @@ export class CubeView {
     this.dirty = true;
     this.wakeAt = performance.now();
     const base = move?.[0], def = MOVES[base];
-    if (!def || !'URFDLB'.includes(base)) return;
+    if (!def || 'xyz'.includes(base)) return;
+    // Layers that turn, by their position along the axis: outer, outer + middle, or middle.
+    const layers = 'MES'.includes(base) ? [0] : base === base.toUpperCase() ? [1] : [1, 0];
     const amount = move.endsWith("'") ? 3 : move.endsWith('2') ? 2 : 1;
     const axis = new THREE.Vector3(...def.axis);
     // Drawn over the stickers: polygon offset wins the depth test against the tiles.
@@ -308,23 +320,25 @@ export class CubeView {
     for (const m of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
       const n = new THREE.Vector3(...m);
       if (Math.abs(n.dot(axis)) > 0.5) continue; // only faces beside the layer
-      // Stickers on this strip move along p × axis for a clockwise turn.
-      const centre = axis.clone().add(n.clone().multiplyScalar(1.5));
-      const dir = new THREE.Vector3().crossVectors(centre, axis).normalize();
+      // Stickers on this strip move along n × axis for a clockwise turn.
+      const dir = new THREE.Vector3().crossVectors(n, axis).normalize();
       if (amount === 3) dir.negate();
       const x = new THREE.Vector3().crossVectors(dir, n);
-      const a = new THREE.Group();
-      a.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, dir, n));
-      a.position.copy(centre).addScaledVector(n, 0.005);
-      const outline = new THREE.Mesh(edgeGeo, edge);
-      const body = new THREE.Mesh(fillGeo, fill);
-      body.position.z = 0.004;
-      body.renderOrder = 2;
-      outline.renderOrder = 1;
-      a.add(outline, body);
-      a.userData = { centre: a.position.clone(), dir };
-      group.add(a);
-      arrows.push(a);
+      for (const layer of layers) {
+        const centre = axis.clone().multiplyScalar(layer).addScaledVector(n, 1.5);
+        const a = new THREE.Group();
+        a.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, dir, n));
+        a.position.copy(centre).addScaledVector(n, 0.005);
+        const outline = new THREE.Mesh(edgeGeo, edge);
+        const body = new THREE.Mesh(fillGeo, fill);
+        body.position.z = 0.004;
+        body.renderOrder = 2;
+        outline.renderOrder = 1;
+        a.add(outline, body);
+        a.userData = { centre: a.position.clone(), dir };
+        group.add(a);
+        arrows.push(a);
+      }
     }
     this.root.add(group);
     this.hint = { key, group, arrows, fill, edge, geos: [fillGeo, edgeGeo] };

@@ -5,6 +5,8 @@ import { Cube, SOLVED, invertAlg, parseAlg, formatMove } from '../src/cube.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
+import { AlgGuide } from '../src/guide.js';
+import { caseTarget, stepDone, recognise } from '../src/algCase.js';
 import { randomScramble, ScrambleTracker, simplify } from '../src/scramble.js';
 
 let failed = 0;
@@ -137,6 +139,144 @@ test('best white cross: solves the cross and is never beaten by a shorter search
   // Known short case: a cross broken by a few moves can't need more than that.
   const st = new Cube().apply("R U F' L2").toString();
   assert.ok(bestWhiteCross(st).split(' ').length <= 4);
+});
+
+test('wide moves, slices and rotations as the face turns a cube reports', () => {
+  const same = (a, b) => assert.equal(new Cube().apply(a).toString(), new Cube().apply(b).toString(), `${a} = ${b}`);
+  same('r', 'L x'); same('l', "R x'"); same('u', 'D y'); same('d', "U y'"); same('f', 'B z'); same('b', "F z'");
+  same('M', "R L' x'"); same('E', "U D' y'"); same('S', "F' B z");
+});
+
+/** The same cube turned so its U and F centres are back home. */
+function home(cube) {
+  for (const a of ['', 'x', 'x2', "x'", 'z', "z'"]) for (const b of ['', 'y', 'y2', "y'"]) {
+    const c = cube.clone().apply(`${a} ${b}`);
+    if (c.center('U') === 'U' && c.center('F') === 'F') return c.toString();
+  }
+}
+
+test('algorithm guide: the reported face turns perform every written algorithm', () => {
+  const quarters = (a) => (a === 2 ? [1, 1] : a ? [a] : []);
+  for (const { kind, algs } of SECTIONS) for (const a of algs) {
+    for (const order of ['forward', 'reverse', 'interleaved']) {
+      // The case as the cube reports it: centres fixed, white on U, held yellow up.
+      const cube = new Cube().apply(`z2 ${invertAlg(a.alg)} z2`);
+      assert.equal(cube.center('U') + cube.center('F'), 'UF', `${a.name}: no net rotation`);
+      const g = new AlgGuide(a.alg);
+      let guard = 0;
+      while (!g.done() && guard++ < 50) {
+        const shown = cube.clone().apply(g.hint()); // what the arrows on the 3D cube ask for
+        const step = g.steps[g.index];
+        let turns = Object.entries(step.owed).flatMap(([f, n]) => quarters(n).map((q) => [f, q]));
+        if (order === 'reverse') turns.reverse();
+        if (order === 'interleaved' && turns.length === 4) turns = [turns[0], turns[2], turns[1], turns[3]];
+        for (const [f, q] of turns) { cube.turn(f, q); g.push(f, q); }
+        assert.equal(home(shown), cube.toString(), `${a.name}: arrows for ${step.label} match the reported turns`);
+      }
+      assert.ok(g.done(), `${a.name}: finished`);
+      assert.equal(g.mistakes, 0, `${a.name}: no turn counted as wrong (${order})`);
+      assert.equal(cube.toString(), SOLVED, `${a.name}: reported turns solve the case`);
+      assert.ok(kind === 'pll' ? cube.phases('U').solved : cube.phases('U').oll);
+    }
+  }
+});
+
+test('algorithm guide: hold, wrong turns and half-done moves', () => {
+  const g = new AlgGuide("x R' U R' D2 R U' R' D2 R2 x'"); // Aa: starts by tilting the cube
+  assert.equal(g.index, 1);
+  assert.equal(g.wholeCube(), 'x');
+  assert.deepEqual(new AlgGuide("R U R'").basis(), { R: 'L', U: 'D', F: 'F' }); // z2
+  const s = new AlgGuide("R U2 R'"); // held yellow up, the cube's L face is on the right
+  assert.equal(s.hint(), 'L');
+  s.push('F', 1);
+  assert.deepEqual(s.fixes(), ["F'"]);
+  assert.equal(s.hint(), "F'");
+  s.push('F', 3);
+  s.push('L', 1);
+  s.push('D', 1);
+  assert.equal(s.remaining(), 'U');
+  assert.equal(s.hint(), 'D');
+  const w = new AlgGuide("r U R' U' r' F R F'"); // T: r is reported as the left face (the cube's R)
+  assert.equal(w.hint(), 'l');
+  w.push('R', 1);
+  assert.equal(w.index, 1);
+  assert.equal(new AlgGuide('M2 U M2 U2 M2 U M2').hint(), 'M2');
+  // Undoing the move just made goes back a step instead of asking for an undo.
+  const b = new AlgGuide("R U R' U R U2 R'"); // Sune; held yellow up: R is the cube's L, U its D
+  b.push('L', 1); b.push('D', 1);
+  assert.equal(b.index, 2);
+  b.push('D', 3);
+  assert.deepEqual([b.index, b.stack.length, b.mistakes, b.remaining()], [1, 0, 0, 'U']);
+  b.push('L', 3);
+  assert.deepEqual([b.index, b.stack.length, b.mistakes, b.remaining()], [0, 0, 0, 'R']);
+  b.push('L', 1); b.push('D', 1);
+  b.push('D', 1); // the same way again is a wrong turn, not an undo
+  assert.deepEqual([b.index, b.stack.length, b.mistakes], [2, 1, 1]);
+  const m = new AlgGuide('M2 U M2 U2 M2 U M2'); // a slice is two faces: take one back, then the other
+  for (const f of Object.keys(m.steps[0].owed)) { m.push(f, 1); m.push(f, 1); }
+  assert.equal(m.index, 1);
+  const [f1, f2] = Object.keys(m.steps[0].owed);
+  m.push(f1, 1);
+  assert.deepEqual([m.index, m.stack.length], [0, 0]);
+  m.push(f2, 3); m.push(f1, 1); m.push(f2, 3);
+  assert.deepEqual([m.index, m.mistakes, m.remaining()], [0, 0, 'M2']);
+});
+
+test('algorithm cases finish their own step and leave the later ones undone', () => {
+  SECTIONS.forEach((sec, step) => {
+    for (const a of sec.algs) {
+      for (let n = 0; n < 40; n++) {
+        const auf = n % 4, start = new Cube(caseTarget(step, a.alg, auf));
+        assert.equal(start.center('U'), 'U', `${a.name}: white stays the cube's U face`);
+        assert.ok(start.phases('U').f2l, `${a.name}: first two layers stay solved`);
+        assert.ok(!stepDone(start, step), `${a.name}: the case is not already done`);
+        // Yellow on top: undo the U turns, then the algorithm.
+        const end = start.clone().apply(`z2 ${"U' ".repeat(auf)}${a.alg} z2`);
+        assert.ok(stepDone(end, step), `${a.name}: the algorithm finishes its step`);
+        if (step < 3) assert.ok(!end.isSolved(), `${a.name}: the later steps are left to do`);
+        // A guided run (no U turn first) ends on the same state.
+        if (!auf) {
+          const g = new AlgGuide(a.alg), cube = start.clone();
+          const feed = (face, amount) => { g.push(face, amount); cube.turn(face, amount); };
+          while (!g.done()) {
+            const st = g.steps[g.index];
+            for (const [f, owed] of Object.entries({ ...st.owed })) {
+              if (owed === 3) feed(f, 3);
+              else for (let k = 0; k < owed; k++) feed(f, 1);
+            }
+          }
+          assert.equal(g.mistakes, 0);
+          assert.ok(stepDone(cube, step), `${a.name}: the guided turns finish the step`);
+        }
+      }
+    }
+  });
+});
+
+test('recognise: finds the case on the cube and the turns that finish its step', () => {
+  const run = (cube, moves) => cube.clone().apply(`z2 ${moves} z2`);
+  const doneUpToU = (cube, step) => ['', 'U', 'U2', "U'"].some((u) => stepDone(run(cube, u), step));
+  SECTIONS.forEach((sec, step) => {
+    for (const a of sec.algs) {
+      for (let n = 0; n < 24; n++) {
+        const start = new Cube(caseTarget(step, a.alg, n % 4)), found = recognise(start.toString());
+        assert.equal(found.step, step, `${a.name}: step`);
+        assert.ok(!found.more, `${a.name}: one algorithm is enough`);
+        const end = run(start, found.moves);
+        assert.ok(doneUpToU(end, step), `${a.name}: ${found.moves} finishes the step`);
+        if (step === 3) assert.ok(end.isSolved(), `${a.name}: ${found.moves} solves the cube`);
+        if (step < 2) assert.equal(found.alg.id, a.id, `${a.name}: named correctly`);
+      }
+    }
+  });
+  // The other corner cycle (Ab) is the A perm from another side.
+  const aa = SECTIONS[2].algs[0].alg, ab = new Cube().apply(`z2 ${aa} z2`);
+  const other = recognise(ab.toString());
+  assert.ok(other.alg.id === 'pll-a' && !other.more, 'Ab is recognised as the A perm');
+  assert.ok(doneUpToU(run(ab, other.moves), 2), `Ab: ${other.moves} puts the corners in place`);
+  assert.equal(recognise(SOLVED).error, 'solved');
+  assert.equal(recognise(new Cube().apply('R').toString()).error, 'f2l');
+  assert.equal(recognise(new Cube().apply('D').toString()).error, 'turn'); // yellow layer turned
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

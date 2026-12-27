@@ -4,7 +4,7 @@ import { TimerTab } from './timerTab.js';
 import { HistoryTab } from './historyTab.js';
 import { LearnTab } from './learnTab.js';
 import { ReverseDrill, MuscleDrill, AlgDrill } from './drills.js';
-import { glow } from './ui.js';
+import { glow, hold } from './ui.js';
 import { game } from './game.js';
 import { AchievementsTab } from './achievementsTab.js';
 import '@fontsource-variable/fredoka';
@@ -16,6 +16,7 @@ import { warmUpCross } from './cross.js';
 const $ = (s) => document.querySelector(s);
 let list = solves.all();
 let cfg = settings.get();
+hold.yellowUp = cfg.yellowUp;
 let timer = null; // assigned below; session and link callbacks can fire before that
 
 const saveSolve = (record) => {
@@ -254,15 +255,21 @@ $('#settings-btn').onclick = () => {
   form.inspection.checked = cfg.inspection;
   form.autoConnect.checked = cfg.autoConnect;
   form.solveView.value = cfg.solveView;
+  form.yellowUp.checked = cfg.yellowUp;
   form.theme.value = cfg.theme;
   dlg.showModal();
 };
 dlg.addEventListener('close', () => {
-  settings.set({ inspection: form.inspection.checked, autoConnect: form.autoConnect.checked, solveView: form.solveView.value, theme: form.theme.value });
+  settings.set({ inspection: form.inspection.checked, autoConnect: form.autoConnect.checked, solveView: form.solveView.value, yellowUp: form.yellowUp.checked, theme: form.theme.value });
   cfg = settings.get();
   applyTheme();
   session.inspection = cfg.inspection;
+  const turned = hold.yellowUp !== cfg.yellowUp;
+  hold.yellowUp = cfg.yellowUp;
   timer.setSolveView(cfg.solveView);
+  // Drills written for the hold (finger tricks) start over in the new one.
+  if (turned) for (const d of Object.values(drillViews)) d.resync();
+  drillViews[activeView]?.render();
 });
 $('#forget-mac-btn').onclick = (e) => { cubeMac.clear(); e.target.textContent = 'Forgotten'; };
 $('#export-btn').onclick = () => {

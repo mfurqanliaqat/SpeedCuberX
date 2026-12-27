@@ -203,6 +203,7 @@ main { flex: 1; min-width: 0; height: 100%; }
 .row-check input { accent-color: var(--green); width: 18px; height: 18px; }
 .case-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .case-list li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; }
+.case-list li { cursor: pointer; }
 .case-list li.on { background: var(--blue-soft); border-color: var(--blue-line); }
 .case-list .ll { width: 56px; }
 .case-list b { font: 800 13px var(--display); }
@@ -256,6 +257,8 @@ main { flex: 1; min-width: 0; height: 100%; }
 .cube-stage.show-net canvas { visibility: hidden; }
 .cube-stage.show-net .net-overlay { display: grid; }
 .net { width: min(100%, 520px); }
+.stage-btn { position: absolute; right: 0; bottom: 6px; opacity: .75; transition: opacity .2s; }
+.stage-btn:hover { opacity: 1; }
 .cube-tools { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; gap: 6px; align-items: center; opacity: .6; transition: opacity .2s; }
 .cube-stage:hover .cube-tools { opacity: 1; }
 .cube-tools .spacer { flex: 1; }

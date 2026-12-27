@@ -3,7 +3,7 @@ import { Cube } from './cube.js';
 import { netSvg } from './net.js';
 import { PHASES, fmt, average, best, effective, phaseAverages, phaseDurations, coachingTip, trainOf, TRAIN_LABEL } from './stats.js';
 import { TRAINING } from './session.js';
-import { movesHtml, glow, clockLoop } from './ui.js';
+import { movesHtml, glow, clockLoop, held, restView, fixesOf } from './ui.js';
 import { now } from './gan.js';
 import { randomScramble } from './scramble.js';
 
@@ -88,6 +88,7 @@ export class TimerTab {
 
     this.$ = (id) => el.querySelector('#' + id);
     this.view = new CubeView(this.$('cube-stage'));
+    this.view.say = held;
     this.$('view-seg').addEventListener('click', (e) => {
       const v = e.target.dataset.v;
       if (!v) return;
@@ -217,7 +218,7 @@ export class TimerTab {
     const s = this.session, connected = this.isConnected();
     this.pokeClock();
     if (!this.view.anim) this.view.setState(s.cube.toString());
-    this.view.orient(s.mode === 'solving' || s.mode === 'ready' ? this.solveView : 'white-top');
+    this.view.orient(s.mode === 'solving' || s.mode === 'ready' ? this.solveView : restView());
     this.$('net').innerHTML = netSvg(s.cube.toString(), GAN_SCHEME);
     this.$('skip-btn').disabled = !connected;
     this.$('asis-btn').disabled = s.cube.isSolved();
@@ -240,7 +241,7 @@ export class TimerTab {
     const fixes = guide && !s.paused ? guide.fixes() : [];
     if (this.active) glow.update(guide && !s.paused ? guide : null, fixes.length > 0);
     this.view.setHint(guide && !s.paused ? fixes[0] || guide.remaining() || null : null);
-    this.$('fixes').textContent = fixes.length ? `Undo first: ${fixes.join(' ')}` : '';
+    this.$('fixes').textContent = fixes.length ? `Undo first: ${fixesOf(guide).join(' ')}` : '';
     const done = connected && s.mode === 'done';
     this.$('done-actions').hidden = !done;
     this.$('scramble-actions').hidden = done;
