@@ -572,9 +572,9 @@ export class AlgDrill extends DrillView {
     };
     this.$('side').innerHTML = `
       <div class="card set-card"><h3>What to train</h3>
-        ${METHODS[0].steps.map((st) => `<div class="set-pick"><h4>${st.name}</h4><div class="chips">${st.sets.length
-          ? st.sets.map((x) => `<button type="button" class="chip-pick ${this.opts.sets.includes(x.id) ? 'on' : ''}" data-set="${x.id}" aria-pressed="${this.opts.sets.includes(x.id)}">${st.sets.length > 1 ? x.title.replace(` ${st.name}`, '') : 'All cases'}<i>${casesOf(x).length}</i></button>`).join('')
-          : `<button type="button" class="chip-pick go" data-open-step="${st.train}">Timed ${st.name.toLowerCase()} ›</button>`}</div></div>`).join('')}
+        ${METHODS[0].steps.map((st) => `<div class="set-pick"><h4>${st.name}</h4>${st.sets.length
+          ? st.sets.map((x) => `<label class="set-row"><span>${st.sets.length > 1 ? x.title.replace(` ${st.name}`, '') : 'All cases'} <i>${casesOf(x).length}</i></span><input type="checkbox" class="switch" data-set="${x.id}" ${this.opts.sets.includes(x.id) ? 'checked' : ''}/></label>`).join('')
+          : `<div class="set-row"><span>Timed ${st.name.toLowerCase()}</span><button type="button" class="btn small" data-open-step="${st.train}">Open</button></div>`}</div>`).join('')}
         <label class="set-row"><span>Only cases I marked learned</span><input type="checkbox" class="switch" data-learned ${this.opts.learnedOnly ? 'checked' : ''}/></label>
       </div>
       <div class="card recent-card"><h3>Cases</h3><ul class="case-list">${this.pool().map(row).join('')}</ul></div>`;
