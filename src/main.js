@@ -283,13 +283,19 @@ $('#export-btn').onclick = () => {
   a.download = `speedcuber356-solves-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
 };
+/** A solve from an imported file: plain id, real time and date, and no markup anywhere in it. */
+function validSolve(s) {
+  return s && typeof s === 'object' && /^[\w-]{1,40}$/.test(s.id) && Number.isFinite(s.time) && s.time > 0
+    && !Number.isNaN(Date.parse(s.date)) && [undefined, null, '+2', 'DNF'].includes(s.penalty)
+    && !/[<>]/.test(JSON.stringify(s));
+}
 $('#import-btn').onclick = () => {
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json' });
   input.onchange = async () => {
     try {
       const incoming = JSON.parse(await input.files[0].text());
       const ids = new Set(list.map((s) => s.id));
-      const merged = list.concat(incoming.filter((s) => s.id && s.time && !ids.has(s.id)))
+      const merged = list.concat(incoming.filter((s) => validSolve(s) && !ids.has(s.id)))
         .sort((a, b) => a.date.localeCompare(b.date));
       solves.save(merged);
       list = merged;

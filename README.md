@@ -55,4 +55,4 @@ In dev, `__debug.fakeCube()` then `__debug.turns("R U R' U'")` in DevTools simul
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Not affiliated with GAN; the GAN logo on the 3D cube belongs to its owner.
+MIT, see [LICENSE](LICENSE). SpeedCuber356 is an independent project and is not affiliated with or endorsed by GAN; GAN is named only to say which cubes it works with.

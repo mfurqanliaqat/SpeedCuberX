@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import Solver from '../src/vendor/cubejs.js';
 const { toKociembaFacelets } = createRequire(import.meta.url)('gan-web-bluetooth');
 import { Cube, SOLVED, invertAlg, parseAlg, formatMove } from '../src/cube.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
@@ -99,7 +100,6 @@ test('scramble tracker: follows moves, accepts R2 either way, handles mistakes',
 });
 
 test('trace back and solver both return to the start', () => {
-  const Solver = createRequire(import.meta.url)('cubejs');
   Solver.initSolver();
   const hist = "R U R' F2 D L' B U2 R R' L".split(' ');
   const rel = new Cube().apply(hist.join(' '));
@@ -111,7 +111,6 @@ test('trace back and solver both return to the start', () => {
 });
 
 test('training scrambles reach the right practice state from any cube', () => {
-  const Solver = createRequire(import.meta.url)('cubejs');
   Solver.initSolver();
   for (const mode of ['f2l', 'oll', 'pll']) {
     for (let k = 0; k < 5; k++) {

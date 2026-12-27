@@ -1,5 +1,7 @@
 // cubejs is a CoffeeScript-era script that runs as `.call(this)` and breaks
-// under Vite's CJS wrapper. This writes an ES-module copy: run after updating cubejs.
+// under Vite's CJS wrapper. This writes an ES-module copy (src/vendor/cubejs.js, committed).
+// cubejs is not a dependency, because it drags a whole old copy of npm into the tree:
+// to update the copy, run `npm install --no-save cubejs` first, then this script.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const lib = (f) => readFileSync(new URL(`../node_modules/cubejs/lib/${f}`, import.meta.url), 'utf8');

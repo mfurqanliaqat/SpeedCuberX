@@ -77,8 +77,12 @@ function createWindow() {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 18 },
     backgroundColor: '#ffffff',
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs') },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+
+  // The window only ever shows the app's own page: no pop-ups, no navigating elsewhere.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
 
   // Replace Chrome's device picker: connect to the first GAN cube found.
   let scan = null;
@@ -107,11 +111,15 @@ function createWindow() {
     });
   }
 
-  if (process.env.VITE_DEV_URL) win.loadURL(process.env.VITE_DEV_URL);
+  if (!app.isPackaged && process.env.VITE_DEV_URL) win.loadURL(process.env.VITE_DEV_URL);
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  // The page needs nothing but Bluetooth (handled above): refuse camera, microphone, location and the rest.
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  createWindow();
+});
 // Quitting (Cmd+Q or last window closed). A downloaded update is swapped in
 // once the process is gone. The native BLE module deadlocks Electron's normal
 // shutdown, app.exit() included, so save what the window stored and end the
