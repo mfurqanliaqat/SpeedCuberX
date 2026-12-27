@@ -39,7 +39,7 @@ Click **Connect cube** with the cube awake (turn it a bit). The app picks the fi
 These cubes encrypt their data with the cube's Bluetooth address. The app reads it from the cube automatically; if that fails it asks once and remembers it.
 After the first connection it reconnects by itself when the app opens or the cube wakes up (Preferences → *Connect when the app opens*).
 
-Hold the cube the way you like: under Preferences → *My Cube* → *Display*, pick the colour on top and the colour facing you (white on top and green in front by default). Scramble and setup moves are shown for that hold, and the 3D cube turns with it. By default the cube is shown turned over while solving, so the cross is on the bottom.
+Hold the cube the way you like: under Preferences → *My Cube* → *Cube orientation*, pick the colour on top and the colour facing you (white on top and green in front by default). Scramble and setup moves are shown for that hold, and the 3D cube turns with it. By default the cube is shown turned over while solving, so the cross is on the bottom.
 
 If the app and your real cube disagree, press **Sync** (reads the cube's state) or, with the real cube solved, **My cube is solved**.
 
