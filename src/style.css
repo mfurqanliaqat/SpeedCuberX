@@ -155,7 +155,7 @@ h3 { font-size: 17px; margin: 0 0 10px; color: var(--text-primary); }
 .theme-btn svg { width: 16px; height: 16px; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .pill {
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--line);
-  color: var(--text-secondary); font: 700 13px var(--display); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--text-secondary); font: 700 13px/1.3 var(--display); overflow-wrap: anywhere;
 }
 .pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); flex: none; }
 .pill.connected i { background: var(--green); }
@@ -257,6 +257,8 @@ main { flex: 1; min-width: 0; height: 100%; }
 .cube-stage.show-net canvas { visibility: hidden; }
 .cube-stage.show-net .net-overlay { display: grid; }
 .net { width: min(100%, 520px); }
+#settings-btn.has-update { position: relative; }
+#settings-btn.has-update::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 .stage-btn { position: absolute; right: 0; bottom: 6px; opacity: .75; transition: opacity .2s; }
 .stage-btn:hover { opacity: 1; }
 .cube-tools { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; gap: 6px; align-items: center; opacity: .6; transition: opacity .2s; }
@@ -486,6 +488,8 @@ dialog {
   border-radius: 22px; padding: 22px; width: 460px; box-shadow: 0 24px 60px rgba(0, 0, 0, .18);
 }
 dialog::backdrop { background: rgba(0, 0, 0, .35); }
+dialog details { margin: 10px 0; font-size: 13px; }
+dialog details summary { cursor: pointer; }
 dialog .row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
 dialog .row.col { flex-direction: column; align-items: stretch; }
 dialog .row.end { justify-content: flex-end; margin-top: 18px; }

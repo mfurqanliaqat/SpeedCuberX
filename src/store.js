@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   solveView: 'yellow-top',
   yellowUp: false, // hold yellow on top for scramble and setup moves too
   autoConnect: true,
+  autoUpdate: true, // look for a new version when the app opens
   training: 'full', // phased training tab on the Timer
   theme: 'system', // light, dark or system
 };

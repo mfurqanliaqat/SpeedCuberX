@@ -73,7 +73,14 @@
       <div class="row gap">
         <button type="button" class="btn" id="export-btn">Export solves</button>
         <button type="button" class="btn" id="import-btn">Import solves</button>
-        <button type="button" class="btn" id="forget-mac-btn">Forget cube address</button>
+        <button type="button" class="btn" id="forget-mac-btn">Forget my cube</button>
+      </div>
+      <div id="update-box" hidden>
+        <label class="row"><input type="checkbox" name="autoUpdate" /> Keep SpeedCuber356 up to date automatically</label>
+        <div class="row gap">
+          <button type="button" class="btn" id="update-btn">Check for updates</button>
+          <span class="muted" id="update-status"></span>
+        </div>
       </div>
       <div class="row end"><button class="btn primary" value="ok">Done</button></div>
     </form>
@@ -81,13 +88,18 @@
 
   <dialog id="mac-dialog">
     <form method="dialog">
-      <h2>Cube address needed</h2>
-      <p class="muted">The app couldn't read your cube's Bluetooth address automatically (GAN uses it for encryption).
-        Turn the cube a few times so it's awake and try Connect again first.
-        If it still fails: on your phone, open a free BLE scanner like nRF Connect, find the GAN cube, and read its address.
-        On iPhone, which hides addresses too, the last 6 bytes of its "Manufacturer data" are the address in reverse order.
-        You only need to do this once.</p>
+      <h2>One more step</h2>
+      <p class="muted">We couldn't pair with your cube automatically. Give it a few turns so it's awake, press Cancel and
+        then Connect cube again. That usually does it.</p>
+      <p class="muted">Still not working? Type in your cube's Bluetooth address below. You only need to do this once.</p>
       <input name="mac" placeholder="AB:12:CD:34:EF:56" autocomplete="off" spellcheck="false" />
+      <details class="muted">
+        <summary>Where do I find the address?</summary>
+        <p>Install a free Bluetooth scanner app on your phone, such as nRF Connect, and look for a device whose name starts
+          with GAN. On Android the address is shown right under the name.</p>
+        <p>On iPhone, open the device and look at "Manufacturer data": take its last six pairs of characters and type them
+          in reverse order, pair by pair.</p>
+      </details>
       <div class="row end gap">
         <button class="btn" value="cancel">Cancel</button>
         <button class="btn primary" value="ok">Connect</button>
