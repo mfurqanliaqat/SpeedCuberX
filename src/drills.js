@@ -295,7 +295,7 @@ export class MuscleDrill extends DrillView {
 }
 
 /**
- * Algorithm training: the solver sets up a random OLL / PLL case (with a
+ * Case training: the solver sets up a random OLL / PLL case (with a
  * random U turn), then times the algorithm. Times are kept per case. Each
  * case is one step only: its algorithm finishes that step, not the cube.
  *
@@ -308,7 +308,7 @@ const BEGINNER_SETS = SETS.filter((s) => s.level === 'beginner').map((s) => s.id
 
 export class AlgDrill extends DrillView {
   constructor(el, opts) {
-    super(el, { ...opts, title: 'Algorithm training', subtitle: 'Timed recall of the cases you know' });
+    super(el, { ...opts, title: 'Case training', subtitle: 'Timed recall of the cases you know' });
     // Bottom right of the cube: guide whatever case the cube shows right now.
     const btn = document.createElement('button');
     btn.className = 'btn small stage-btn';

@@ -1,6 +1,6 @@
 // Learn: the guide for someone new to a method. One chapter per step, in the
 // order the steps are solved; each chapter says what the step is, then shows
-// its cases. Nothing is timed here. Timed recall is Algorithm training.
+// its cases. Nothing is timed here. Timed recall is Case training.
 import { CubeView } from './view3d.js';
 import { Cube, parseAlg, formatMove, invertAlg } from './cube.js';
 import { LL_SCHEME, caseSvg } from './net.js';

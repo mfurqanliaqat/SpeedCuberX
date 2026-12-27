@@ -60,7 +60,7 @@ export const ACHIEVEMENTS = [
   { id: 'phases', icon: '🧭', name: 'Every step', desc: 'Train cross, F2L, OLL and PLL once each', progress: (c) => [['cross', 'f2l', 'oll', 'pll'].filter((k) => c.list.some((s) => s.train === k)).length, 4] },
   { id: 'oll-2', icon: '📘', name: '2-look OLL', desc: 'Mark all 10 OLL algorithms learned', progress: () => [countLearned([...OLL_EDGES, ...OLL_CORNERS]), 10] },
   { id: 'pll-2', icon: '📗', name: '2-look PLL', desc: 'Mark all 6 PLL algorithms learned', progress: () => [countLearned([...PLL_CORNERS, ...PLL_EDGES]), 6] },
-  { id: 'alg-50', icon: '🔁', name: 'Rep machine', desc: '50 cases in algorithm training', progress: (c) => [c.counters.algCases || 0, 50] },
+  { id: 'alg-50', icon: '🔁', name: 'Rep machine', desc: '50 cases in Case training', progress: (c) => [c.counters.algCases || 0, 50] },
   { id: 'muscle-20', icon: '💪', name: 'Finger gym', desc: '20 muscle-training sets', progress: (c) => [c.counters.muscleSets || 0, 20] },
   { id: 'sexy-5', icon: '🕺', name: 'Smooth mover', desc: 'Sexy move ×6 in under 5 seconds', check: () => (drills.get('muscle', {}).sexy?.best ?? Infinity) < 5000 },
   { id: 'reverse-10', icon: '🧠', name: 'Elephant memory', desc: 'Reach level 10 in Reverse moves', progress: () => [drills.get('reverse', { level: 1 }).level, 10] },
