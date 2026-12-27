@@ -138,7 +138,7 @@ h3 { font-size: 17px; margin: 0 0 10px; color: var(--text-primary); }
 .side-nav button:hover { background: var(--surface-2); }
 .side-nav button.active { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue); }
 .side-nav [data-view=cfop]:not([data-train]) { --tile: var(--c-green); }
-/* An entry that opens a menu beside the sidebar (CFOP). */
+/* An entry that opens a menu beside the sidebar (CFOP steps). */
 .nav-flyout { position: relative; }
 .nav-flyout > button { width: 100%; }
 .nav-flyout > button > span { flex: 1; text-align: left; }
@@ -163,6 +163,12 @@ h3 { font-size: 17px; margin: 0 0 10px; color: var(--text-primary); }
 .side-bottom { padding: 14px; border-top: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .side-actions { display: flex; gap: 8px; }
 .side-actions .btn.primary, .side-actions .btn.small { flex: 1; }
+/* The two cube repair buttons only show while a cube is connected. */
+.side-bottom.offline #sync-btn, .side-bottom.offline #solved-btn { display: none; }
+#settings-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#settings-btn span { display: none; font: 800 13px var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.side-bottom.offline #settings-btn { flex: 1; }
+.side-bottom.offline #settings-btn span { display: inline; }
 .btn.icon svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 .pill {
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--line);

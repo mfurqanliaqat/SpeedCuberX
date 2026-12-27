@@ -60,6 +60,7 @@ const link = new GanLink({
   askMac,
   onStatus({ state, name, error, detail }) {
     pill.className = 'pill ' + state;
+    document.querySelector('.side-bottom').classList.toggle('offline', state !== 'connected');
     connText.textContent = state === 'connected' ? name + (battery != null ? ` · ${battery}%` : '')
       : state === 'connecting' ? detail || 'Looking for your cube…' : error ? friendlyError(error) : 'Not connected';
     connectBtn.textContent = state === 'connected' ? 'Disconnect' : 'Connect cube';
@@ -218,6 +219,7 @@ const settingsTab = new SettingsTab($('#tab-settings'), {
 // ---------- Sidebar navigation ----------
 
 let activeView = null, lastView = 'cfop';
+let lastStep = 'cross'; // the CFOP step the "CFOP steps" entry opens
 function showView(view, training) {
   if (view === 'cfop' && session.mode === 'solving' && training && training !== session.training) return;
   const prev = activeView;
@@ -227,8 +229,10 @@ function showView(view, training) {
   timer.active = view === 'cfop';
   const section = view === 'cfop' ? 'timer' : view;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + section));
+  const now = training || session.training;
+  if (view === 'cfop' && now !== 'full') lastStep = now;
   document.querySelectorAll('.side-nav [data-view]').forEach((b) => b.classList.toggle('active',
-    b.dataset.view === view && (view !== 'cfop' || !b.dataset.train || b.dataset.train === (training || session.training))));
+    b.dataset.view === view && (view !== 'cfop' || ('steps' in b.dataset ? now !== 'full' : b.dataset.train === now))));
   if (view === 'cfop') {
     if (training && training !== session.training) {
       settings.set({ training });
@@ -242,7 +246,7 @@ function showView(view, training) {
     timer.view.setState(session.cube.toString());
     timer.render();
   }
-  $('#cfop-current').textContent = TRAIN_LABEL[session.training] || '';
+  $('#cfop-current').textContent = view === 'cfop' && session.training !== 'full' ? TRAIN_LABEL[session.training] : '';
   drillViews[view]?.show();
   if (view === 'history') historyTab.render();
   if (view === 'learn') learn.render();
@@ -256,7 +260,7 @@ function showView(view, training) {
 for (const el of [document.querySelector('.side-nav'), $('#player')]) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
-    if (b) showView(b.dataset.view, b.dataset.train);
+    if (b) showView(b.dataset.view, 'steps' in b.dataset ? lastStep : b.dataset.train);
   });
 }
 // The CFOP entry opens a menu beside the sidebar. The sidebar scrolls, so the
