@@ -377,7 +377,7 @@ export class AlgDrill extends DrillView {
 
   /**
    * Training is recall: no guide unless asked for. It is on for a case opened
-   * from the Learn page or recognised on the cube, and while "Guide me" is on.
+   * from the Learn page or recognised on the cube, until "Time it" is pressed.
    */
   guideOn() { return !!this.found || !!this.teach; }
 
@@ -532,7 +532,7 @@ export class AlgDrill extends DrillView {
     } else if (this.phase === 'setup') {
       this.$('label').textContent = this.startOver ? `Undo your turns · ${restText()}` : `Set up the case · ${restText()}`;
       this.guide(this.tracker, this.setup);
-      this.setStatus(this.startOver ? 'Back to the same scramble, then try it again.' : guidedResult ? `${guidedResult} Set it up and do it again${r.mistakes ? '' : ', or turn the guide off to time it'}.`
+      this.setStatus(this.startOver ? 'Back to the same scramble, then try it again.' : guidedResult ? `${guidedResult} Set it up and do it again${r.mistakes ? '' : ', or press Time it'}.`
         : r ? `${r.name} in ${fmt(r.time)} · ${r.moves} moves. Next case:` : 'Follow the setup moves.');
     } else if (this.phase === 'done') {
       this.$('label').textContent = `${c.name} · ${GOAL_DONE[c.goal]}`;
@@ -561,9 +561,11 @@ export class AlgDrill extends DrillView {
     // Start over: once the case is set up and at least one turn has been made on it.
     const over = ['guided', 'ready', 'running', 'done'].includes(this.phase) && this.trace.length ? [['restart', 'Start over']] : [];
     // While a case is being taught there is no skipping to another one: do it, do it again, or time it.
-    this.buttons(this.phase === 'done' ? [...over, ['toggle-guide', 'Time it'], ['skip', 'Next case'], ['retry', 'Same case again', 'main']]
-      : guided ? [...over, ['retry', 'New scramble'], ['toggle-guide', 'Stop guide']]
-        : [['toggle-guide', 'Guide me'], ['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'],
+    // The guided walk belongs to Learn ("Try it on my cube") and to Recognise case; training itself has no guide button.
+    this.buttons(this.phase === 'done'
+      ? [...over, ...(guided ? [['toggle-guide', 'Time it']] : []), ['skip', 'Next case'], ['retry', 'Same case again', 'main']]
+      : guided ? [...over, ['retry', 'New scramble'], ['toggle-guide', 'Time it', 'main']]
+        : [['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'],
           ...over, ['retry', 'New scramble'], ['skip', 'Next case', 'main']]);
 
     const times = drills.get('alg-times', {}), done = learned.all();
