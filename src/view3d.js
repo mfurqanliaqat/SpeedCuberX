@@ -122,6 +122,7 @@ export class CubeView {
     this.state = SOLVED;
     this.anim = null;
     this.drawnAt = 0;
+    this.say = (move) => move; // names a turn for the move label; views that follow a hold replace it
     this.wakeAt = 0;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -267,7 +268,7 @@ export class CubeView {
     const el = this.flash;
     el.classList.remove('show', 'wrong');
     if (!total) return;
-    el.textContent = formatMove({ base, amount: total });
+    el.textContent = this.say(formatMove({ base, amount: total }));
     void el.offsetWidth; // restart the animation
     el.classList.add('show');
   }

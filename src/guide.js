@@ -56,6 +56,7 @@ export class AlgGuide {
         step.owed = { [at[upper]]: m.amount };
         step.lead = step.turns = at[upper];
       }
+      step.full = { ...step.owed };
       frame.turn(m.base, m.amount);
       return step;
     });
@@ -87,15 +88,42 @@ export class AlgGuide {
     } else if (step && face in step.owed) {
       const before = dist(step.owed[face]);
       step.owed[face] = (step.owed[face] - amount + 4) % 4;
-      if (dist(step.owed[face]) > before) this.mistakes++;
+      // Turning part of the step back is not a wrong turn, overshooting it is.
+      if (dist(step.owed[face]) > before && !this.within(step, face)) this.mistakes++;
       if (Object.values(step.owed).every((a) => !a)) {
         this.index++;
         this.skipRotations();
       }
+    } else if (this.stepBack(face, amount)) {
+      // Took the previous move back: the algorithm is one step earlier again.
     } else {
       this.stack.push({ base: face, amount });
       this.mistakes++;
     }
+  }
+
+  /** True if what `face` still owes is part of the written move, not a turn beyond it. */
+  within(step, face) {
+    const owed = step.owed[face], full = step.full[face];
+    return !owed || owed === full || full === 2;
+  }
+
+  /**
+   * If the current step is untouched and this turn undoes (part of) the move
+   * before it, reopen that move: the user is going back, not going wrong.
+   */
+  stepBack(face, amount) {
+    const step = this.steps[this.index];
+    if (step && Object.keys(step.owed).some((f) => step.owed[f] !== step.full[f])) return false;
+    let j = this.index - 1;
+    while (j >= 0 && this.steps[j].kind === 'rotation') j--;
+    const prev = this.steps[j];
+    if (!prev || !(face in prev.owed)) return false;
+    const owed = (4 - amount) % 4;
+    if (prev.full[face] !== 2 && owed !== prev.full[face]) return false; // same way again, not an undo
+    prev.owed[face] = owed;
+    this.index = j;
+    return true;
   }
 
   /** Which cube face is held where: { U: 'D', R: 'L', ... } (held position → cube face). */

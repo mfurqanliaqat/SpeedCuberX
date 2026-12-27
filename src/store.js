@@ -8,6 +8,7 @@ const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 export const DEFAULT_SETTINGS = {
   inspection: true,
   solveView: 'yellow-top',
+  yellowUp: false, // hold yellow on top for scramble and setup moves too
   autoConnect: true,
   training: 'full', // phased training tab on the Timer
   theme: 'system', // light, dark or system

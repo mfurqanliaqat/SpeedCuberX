@@ -1,11 +1,31 @@
 // Pieces shared by every view that guides moves on the cube.
 
+/**
+ * How the cube is held while following scramble and setup moves. The cube
+ * names its faces white = U, green = F; with `yellowUp` (a setting) it is
+ * held yellow on top instead, so moves are shown for that hold: z2 swaps
+ * U with D and R with L, and leaves the turn directions alone.
+ */
+export const hold = { yellowUp: false };
+const Z2 = { U: 'D', D: 'U', R: 'L', L: 'R' };
+
+/** Face turns in the cube's own names, renamed for the hold (and back: it is its own inverse). */
+export const held = (alg) => (hold.yellowUp ? alg.replace(/[UDRL]/g, (f) => Z2[f]) : alg);
+
+/** Orientation of the 3D cube while it is not being solved. */
+export const restView = () => (hold.yellowUp ? 'yellow-top' : 'white-top');
+export const restText = () => `${hold.yellowUp ? 'yellow' : 'white'} on top, green in front`;
+
+/** Undo moves for a tracker, named for the hold. An AlgGuide already names them that way. */
+export const fixesOf = (t) => (t.hint ? t.fixes() : t.fixes().map(held));
+
 /** Move chips for a tracker: done moves fade, the current one is highlighted. */
 export function movesHtml(t, alg) {
+  const say = t.hint ? (m) => m : held; // an AlgGuide's moves are written for the hold already
   return alg.split(' ').filter(Boolean).map((m, i) => {
-    if (i < t.index) return `<span class="done">${m}</span>`;
-    if (i === t.index && !t.stack.length) return `<span class="now">${t.remaining()}</span>`;
-    return `<span>${m}</span>`;
+    if (i < t.index) return `<span class="done">${say(m)}</span>`;
+    if (i === t.index && !t.stack.length) return `<span class="now">${say(t.remaining())}</span>`;
+    return `<span>${say(m)}</span>`;
   }).join('');
 }
 

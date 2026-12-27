@@ -257,6 +257,8 @@ main { flex: 1; min-width: 0; height: 100%; }
 .cube-stage.show-net canvas { visibility: hidden; }
 .cube-stage.show-net .net-overlay { display: grid; }
 .net { width: min(100%, 520px); }
+.stage-btn { position: absolute; right: 0; bottom: 6px; opacity: .75; transition: opacity .2s; }
+.stage-btn:hover { opacity: 1; }
 .cube-tools { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; gap: 6px; align-items: center; opacity: .6; transition: opacity .2s; }
 .cube-stage:hover .cube-tools { opacity: 1; }
 .cube-tools .spacer { flex: 1; }
