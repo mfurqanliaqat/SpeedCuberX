@@ -94,8 +94,10 @@ class DrillView {
     if (this.active) glow.update(tracker, fixes.length > 0);
   }
 
+  /** The row under the moves. `[act, label]` is a quiet button on the left; `[act, label, 'main']` is the one main action, on the right. */
   buttons(list) {
-    this.$('actions').innerHTML = list.map(([act, label]) => `<button class="btn small" data-act="${act}">${label}</button>`).join('');
+    const html = (items) => items.map(([act, label, main]) => `<button class="btn ${main ? 'main' : 'quiet'}" data-act="${act}">${label}</button>`).join('');
+    this.$('actions').innerHTML = `<div>${html(list.filter((b) => !b[2]))}</div><div>${html(list.filter((b) => b[2]))}</div>`;
   }
 
   setClock(text, cls = '') {
@@ -202,8 +204,8 @@ export class ReverseDrill extends DrillView {
         ? 'That turn was not the way back. Think about which move came last.' : 'Undo the moves in reverse order: last move first.');
     }
     this.buttons(this.phase === 'undo' && !this.assisted
-      ? [['hint', 'Show me'], ['new', 'New moves']]
-      : [['new', 'New moves'], ['easier', 'Fewer moves']]);
+      ? [['new', 'New moves'], ['hint', 'Show me', 'main']]
+      : [['easier', 'Fewer moves'], ['new', 'New moves', 'main']]);
     this.$('side').innerHTML = `
       <div class="card"><div class="stats">
         <div class="stat"><div class="k">Level</div><div class="v">${this.level}</div></div>
@@ -558,10 +560,11 @@ export class AlgDrill extends DrillView {
     const guided = this.guideOn();
     // Start over: once the case is set up and at least one turn has been made on it.
     const over = ['guided', 'ready', 'running', 'done'].includes(this.phase) && this.trace.length ? [['restart', 'Start over']] : [];
-    this.buttons(this.phase === 'done' ? [['retry', 'New scramble'], ...over, ['skip', 'Next case'], ['toggle-guide', 'Guide: on']]
-      : [['toggle-guide', guided ? 'Guide: on' : 'Guide me'],
-        ...(guided ? [] : [['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm']]),
-        ...over, ['retry', 'New scramble'], ['skip', 'Skip case']]);
+    // While a case is being taught there is no skipping to another one: do it, do it again, or time it.
+    this.buttons(this.phase === 'done' ? [...over, ['toggle-guide', 'Time it'], ['skip', 'Next case'], ['retry', 'Same case again', 'main']]
+      : guided ? [...over, ['retry', 'New scramble'], ['toggle-guide', 'Stop guide']]
+        : [['toggle-guide', 'Guide me'], ['toggle-alg', this.opts.showAlg ? 'Hide algorithm' : 'Show algorithm'],
+          ...over, ['retry', 'New scramble'], ['skip', 'Next case', 'main']]);
 
     const times = drills.get('alg-times', {}), done = learned.all();
     const row = (a) => {
