@@ -39,7 +39,7 @@ class DrillView {
             <div class="scramble-actions" data-id="actions"></div>
           </div>
         </section>
-        <aside class="panel right"><div class="panel" style="flex:1" data-id="side"></div></aside>
+        <aside class="panel right"><div class="panel" data-id="side"></div></aside>
       </div>`;
     this.$ = (id) => el.querySelector(`[data-id="${id}"]`);
     this.view = new CubeView(this.$('stage'));
