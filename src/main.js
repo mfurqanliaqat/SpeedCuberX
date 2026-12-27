@@ -280,7 +280,7 @@ $('#forget-mac-btn').onclick = (e) => { cubeMac.clear(); e.target.textContent = 
 $('#export-btn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 1)], { type: 'application/json' }));
-  a.download = `speedcuber356-solves-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `speedcuberx-solves-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
 };
 /** A solve from an imported file: plain id, real time and date, and no markup anywhere in it. */

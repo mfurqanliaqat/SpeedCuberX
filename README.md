@@ -1,4 +1,4 @@
-# SpeedCuber356
+# SpeedCuberX
 
 Speedcubing trainer for Bluetooth smart cubes, as a macOS app. See [Supported cubes](#supported-cubes).
 
@@ -20,16 +20,16 @@ Without a cube connected, hold and release space to time like a normal timer.
 ```
 npm install
 npm run dev      # app with instant reload while editing
-npm run dist     # builds release/mac-arm64/SpeedCuber356.app
+npm run dist     # builds release/mac-arm64/SpeedCuberX.app
 npm run release  # signed, notarized build zipped for a GitHub release
 npm test         # cube model + algorithm checks
 ```
 
 ## Updates
 
-The installed app looks for a new release on GitHub when it opens (Settings → *Keep SpeedCuber356 up to date automatically*, on by default), downloads it, checks it against the release checksum and installs it when you quit. Settings also has **Check for updates** and, once a version is ready, **Restart to update**. The app must sit in a folder you can write to, such as Applications.
+The installed app looks for a new release on GitHub when it opens (Settings → *Keep SpeedCuberX up to date automatically*, on by default), downloads it, checks it against the release checksum and installs it when you quit. Settings also has **Check for updates** and, once a version is ready, **Restart to update**. The app must sit in a folder you can write to, such as Applications.
 
-To publish a release: bump the version, run `npm run release` (builds the app signed with the Developer ID certificate, has Apple notarize it and writes `release/SpeedCuber356-<version>-mac-arm64.zip`), then attach that zip to a GitHub release tagged `v<version>`. `scripts/release.sh` lists what the Mac needs for signing.
+To publish a release: bump the version, run `npm run release` (builds the app signed with the Developer ID certificate, has Apple notarize it and writes `release/SpeedCuberX-<version>-mac-arm64.zip`), then attach that zip to a GitHub release tagged `v<version>`. `scripts/release.sh` lists what the Mac needs for signing.
 
 If `npm install` skips Electron's download (install scripts disabled), run `node node_modules/electron/install.js`.
 
@@ -71,4 +71,4 @@ In dev, `__debug.fakeCube()` then `__debug.turns("R U R' U'")` in DevTools simul
 
 MIT, see [LICENSE](LICENSE).
 
-SpeedCuber356 is an independent project. It is not affiliated with, sponsored by or endorsed by any cube manufacturer. Product and brand names are the trademarks of their owners and appear here only to say which cubes the app works with.
+SpeedCuberX is an independent project. It is not affiliated with, sponsored by or endorsed by any cube manufacturer. Product and brand names are the trademarks of their owners and appear here only to say which cubes the app works with.

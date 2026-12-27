@@ -1,6 +1,18 @@
 const { app, BrowserWindow, ipcMain, session } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const updater = require('./updater.cjs');
+
+// The app was called SpeedCuber356 before. On the first start under the new
+// name, bring the solves and settings over from the old data folder (it stays
+// where it is, as a backup). This has to happen before the window opens.
+try {
+  const stored = path.join(app.getPath('userData'), 'Local Storage');
+  const old = path.join(app.getPath('appData'), 'SpeedCuber356', 'Local Storage');
+  if (!fs.existsSync(stored) && fs.existsSync(old)) fs.cpSync(old, stored, { recursive: true });
+} catch (err) {
+  console.log('Could not bring over the old data:', err.message);
+}
 
 // Lets gan-web-bluetooth read the cube's address from its advertisement
 // (watchAdvertisements), so you usually don't have to type it.
