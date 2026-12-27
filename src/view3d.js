@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SLOTS, MOVES, SOLVED, dot, formatMove } from './cube.js';
-import logoUrl from './assets/gan-logo.png';
+import logoUrl from './assets/logo.png';
 
 // GAN cubes report white on U, green on F, red on R. Bright stickerless plastic shades.
 export const GAN_SCHEME = { U: '#eef0f4', F: '#00a84f', R: '#e0202e', D: '#ffd60a', L: '#ff7a12', B: '#1f5fe0' };
@@ -14,7 +14,7 @@ export const ORIENTATIONS = {
   'yellow-top': new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI), // z2, green front
 };
 
-/** White centre cap with the GAN logo (multiplied with the tile colour). */
+/** White centre cap with the app's mark (multiplied with the tile colour). */
 function logoTexture(onReady) {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
