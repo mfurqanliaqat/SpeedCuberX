@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   training: 'full', // phased training tab on the Timer
   theme: 'system', // light, dark or system
   speakMoves: false, // say each turn aloud
+  dailyMinutes: 5, // how long the daily session of Learn aims to be
 };
 
 export const settings = {
@@ -58,6 +59,23 @@ export const ladder = {
   all() { return read('ladder', {}); },
   get(id) { return this.all()[id] ?? null; },
   set(id, progress) { write('ladder', { ...this.all(), [id]: progress }); },
+};
+
+/**
+ * When each case that is in the hands comes back in the daily session of
+ * Learn, per case: { level, due, last } (see due.js). Kept beside `ladder`,
+ * which it never changes.
+ */
+export const review = {
+  all() { return read('review', {}); },
+  get(id) { return this.all()[id] ?? null; },
+  set(id, entry) { write('review', { ...this.all(), [id]: entry }); },
+};
+
+/** The last daily session that was finished: { day }. */
+export const daily = {
+  get() { return read('daily', {}); },
+  set(value) { write('daily', value); },
 };
 
 /** Practice-drill progress and options, one key per drill. */

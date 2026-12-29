@@ -9,13 +9,18 @@ import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
 import { AlgGuide } from '../src/guide.js';
-import { caseTarget, stepDone, recognise } from '../src/algCase.js';
+import { caseTarget, stepDone, recognise, LL_GOALS } from '../src/algCase.js';
 import { randomScramble, ScrambleTracker, simplify } from '../src/scramble.js';
 import { spokenMove, parseMove, MoveVoice } from '../src/speech.js';
 import { hold, frame, frontsFor, held, cubeNames, restView, solveView, validHold } from '../src/hold.js';
 import { scrambleTo } from '../src/training.js';
 import { Practice, STAGES, CLEAN_RUNS, NAMES_RUNS, PART_ROUNDS, STALL_MS, holdTurn, holdsOf, holdSay, setupAlg, ownSetup, flows, partPlan, flipNames } from '../src/ladder.js';
-import { chunksHtml } from '../src/caseSheet.js';
+import { chunksHtml, sheetHtml } from '../src/caseSheet.js';
+import { GAPS, reviewed, dueDay, isDue, nudged, addDays, daysBetween, dayOf } from '../src/due.js';
+import { PATH as LEARN_PATH, pathState } from '../src/path.js';
+import { Daily, planDay, chainOf, chainSpins, chainState, chainAlg, onCube, FRESH_SHARE } from '../src/daily.js';
+import { ROUND, TURNS, turnWords, quizPool, question, turned, buildRound, caseFeedback, holdFeedback, roundResult } from '../src/quiz.js';
+import { holdTurns } from '../src/ladder.js';
 
 let failed = 0;
 const test = (name, fn) => {
@@ -899,6 +904,355 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
     again.cube.s = start.split('');
     again.begin();
     assert.equal(again.p.phase, 'run');
+  });
+
+  // ---- The path, the daily session and the quiz ----
+  const seeded = (n) => () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const HANDS = { done: STAGES.map((x) => x.id), hands: '2026-03-01' };
+  const inHands = (...ids) => Object.fromEntries(ids.map((id) => [id, HANDS]));
+
+  test('explanations: Line and L say that the corners look different afterwards', () => {
+    for (const id of ['oll-line', 'oll-l']) {
+      const h = caseHelp(by(id));
+      assert.ok(/corners look different/.test(h.after) && /normal/.test(h.after) && !/[—–;]/.test(h.after), id);
+      assert.ok(sheetHtml(h).includes(h.after), `${id}: shown on the sheet`);
+      // True on the cube: the algorithm turns corners, so a top that had all four yellow no longer has.
+      const top = new Cube().apply(by(id).alg).toString();
+      assert.ok([0, 2, 6, 8].some((i) => top[i] !== 'U'), `${id}: the corners change`);
+    }
+    assert.equal(caseHelp(by('oll-sune')).after, '');
+  });
+
+  test('due rule: clean reviews come back later and later, one with help comes back tomorrow a level lower', () => {
+    assert.deepEqual(GAPS, [1, 2, 4, 7, 14, 30]);
+    assert.equal(addDays('2026-01-31', 1), '2026-02-01');
+    assert.equal(addDays('2026-12-30', 2), '2027-01-01');
+    assert.equal(daysBetween('2026-12-30', '2027-01-06'), 7);
+    assert.equal(dayOf(new Date(2026, 0, 5, 23, 59)), '2026-01-05', 'the day on the user\'s calendar');
+    // Newly in the hands: due the next day, with nothing kept yet.
+    assert.equal(dueDay(null, '2026-03-01'), '2026-03-02');
+    assert.ok(!isDue(null, '2026-03-01', '2026-03-01') && isDue(null, '2026-03-01', '2026-03-02') && isDue(null, '2026-03-01', '2026-04-01'));
+    assert.ok(!isDue(null, undefined, '2026-03-02'), 'a case that is not in the hands is never due');
+    // Always clean, always on the day: 2, 4, 7, 14, 30, 30 days apart.
+    let entry = null, day = '2026-03-02';
+    const gaps = [];
+    for (let i = 0; i < 6; i++) {
+      entry = reviewed(entry, true, day);
+      assert.equal(entry.last, day);
+      gaps.push(daysBetween(day, entry.due));
+      day = entry.due;
+    }
+    assert.deepEqual(gaps, [2, 4, 7, 14, 30, 30]);
+    assert.equal(entry.level, 5);
+    // With help: tomorrow, one level down, never below the first.
+    assert.deepEqual(reviewed({ level: 4, due: '2026-05-01' }, false, '2026-05-03'), { level: 3, due: '2026-05-04', last: '2026-05-03' });
+    assert.deepEqual(reviewed(null, false, '2026-05-03'), { level: 0, due: '2026-05-04', last: '2026-05-03' });
+    assert.deepEqual(reviewed({ level: 3 }, true, '2026-05-03'), { level: 4, due: '2026-05-17', last: '2026-05-03' });
+    assert.ok(isDue({ level: 2, due: '2026-05-04' }, '2026-03-01', '2026-05-04') && !isDue({ level: 2, due: '2026-05-04' }, '2026-03-01', '2026-05-03'));
+    // A wrong answer in the quiz: tomorrow at the latest, level kept, never later than it was.
+    assert.deepEqual(nudged({ level: 4, due: '2026-06-01', last: '2026-05-01' }, '2026-03-01', '2026-05-03'), { level: 4, due: '2026-05-04', last: '2026-05-01' });
+    assert.equal(nudged({ level: 2, due: '2026-05-02' }, '2026-03-01', '2026-05-03').due, '2026-05-02', 'already due: left as it is');
+    assert.deepEqual(nudged(null, '2026-05-03', '2026-05-03'), { level: 0, due: '2026-05-04' });
+  });
+
+  test('path: the 16 cases in learning order, one of them next, nothing locked', () => {
+    assert.deepEqual(LEARN_PATH.map((c) => c.id), PATH);
+    const fresh = pathState({});
+    assert.deepEqual([fresh.next.id, fresh.hands, fresh.total], ['oll-line', 0, 16]);
+    assert.deepEqual(fresh.cases.map((x) => x.state), ['next', ...Array(15).fill('ahead')]);
+    // The next case moves on when the current one is in the hands.
+    const one = pathState(inHands('oll-line'));
+    assert.deepEqual([one.next.id, one.hands, one.cases[0].state, one.cases[1].state, one.cases[2].state], ['oll-l', 1, 'hands', 'next', 'ahead']);
+    // Jumping ahead is free: a later case can be started or even in the hands, and "next" stays the first one that is not.
+    const jumped = pathState({ ...inHands('oll-line', 'oll-sune'), 'pll-y': { done: ['watch'] }, 'oll-l': { done: ['watch', 'follow'] } });
+    assert.equal(jumped.next.id, 'oll-l');
+    assert.deepEqual(['oll-l', 'oll-dot', 'oll-sune', 'pll-y'].map((id) => jumped.cases.find((x) => x.c.id === id).state), ['next', 'ahead', 'hands', 'started']);
+    assert.equal(jumped.hands, 2);
+    const all = pathState(inHands(...PATH));
+    assert.deepEqual([all.next, all.hands], [null, 16]);
+  });
+
+  test('daily session: what is due today, the longest overdue first', () => {
+    const rungs = { ...inHands('oll-line', 'oll-l', 'oll-sune', 'pll-y'), 'oll-dot': { done: ['watch'] } };
+    const reviews = { 'oll-l': { level: 2, due: '2026-03-20' }, 'oll-sune': { level: 1, due: '2026-03-05' }, 'pll-y': { level: 1, due: '2026-03-08' } };
+    const plan = (today) => { const x = planDay({ path: LEARN_PATH, rungs, reviews, today }); return [x.fresh?.id, x.due.map((c) => c.id).join()]; };
+    assert.deepEqual(plan('2026-03-01'), ['oll-dot', '']);
+    assert.deepEqual(plan('2026-03-02'), ['oll-dot', 'oll-line']);
+    assert.deepEqual(plan('2026-03-10'), ['oll-dot', 'oll-line,oll-sune,pll-y']);
+    assert.deepEqual(plan('2026-03-20'), ['oll-dot', 'oll-line,oll-sune,pll-y,oll-l']);
+    assert.deepEqual(planDay({ path: LEARN_PATH, rungs, reviews, today: '2026-03-01' }).hands.map((c) => c.id), ['oll-line', 'oll-l', 'oll-sune', 'pll-y']);
+    const done = planDay({ path: LEARN_PATH, rungs: inHands(...PATH), today: '2026-03-01' });
+    assert.deepEqual([done.fresh, done.due.length, done.hands.length], [null, 0, 16], 'everything in the hands, nothing due: nothing to do');
+  });
+
+  test('daily session: the new case first, then the reviews, and it ends at its time after a run', () => {
+    const min = 60000, due = ['oll-line', 'pll-ua'].map(by);
+    // The very first session: nothing in the hands, so it is the new case and nothing else.
+    const first = new Daily({ fresh: by('oll-line'), minutes: 5, now: 0 });
+    assert.deepEqual(first.next(SOLVED, 0), { kind: 'new', c: by('oll-line'), ready: false });
+    assert.equal(first.next(SOLVED, 4 * min).kind, 'new', 'no reviews waiting: the new case has all the time');
+    assert.deepEqual([first.next(SOLVED, 5 * min), first.over], [null, 'time']);
+    // The new case gets in the hands before the time is up, and nothing else is due: done.
+    const quick = new Daily({ fresh: by('oll-line'), minutes: 5, now: 0 });
+    quick.next(SOLVED, 0); quick.freshDone();
+    assert.deepEqual([quick.next(SOLVED, min), quick.over], [null, 'all']);
+    // With reviews waiting the new case has its share of the time, then the reviews, then the new case again.
+    const d = new Daily({ fresh: by('oll-dot'), due, minutes: 5, now: 1000 });
+    assert.equal(d.planned, 2);
+    assert.equal(d.next(SOLVED, 1000).kind, 'new');
+    assert.equal(d.next(SOLVED, 1000 + 5 * min * FRESH_SHARE - 1).kind, 'new');
+    const r1 = d.next(SOLVED, 1000 + 5 * min * FRESH_SHARE);
+    assert.deepEqual([r1.kind, r1.c.id, r1.ready], ['review', 'oll-line', false]);
+    assert.deepEqual(d.record(r1.c, true, null, '2026-03-02'), { level: 1, due: '2026-03-04', last: '2026-03-02' });
+    const r2 = d.next(SOLVED, 1000 + 4 * min);
+    assert.deepEqual([r2.kind, r2.c.id], ['review', 'pll-ua'], 'once the reviews have begun they are finished first');
+    assert.deepEqual(d.record(r2.c, false, { level: 3, due: '2026-03-01' }, '2026-03-02'), { level: 2, due: '2026-03-03', last: '2026-03-02' });
+    assert.equal(d.next(SOLVED, 1000 + 4.5 * min).kind, 'new', 'time left: back to the new case');
+    assert.deepEqual([d.next(SOLVED, 1000 + 5 * min), d.over], [null, 'time']);
+    assert.deepEqual(d.done.map((x) => [x.c.id, x.clean]), [['oll-line', true], ['pll-ua', false]]);
+    // Whatever the clock says, the first thing is done: a session never ends before it began.
+    const late = new Daily({ due, minutes: 5, now: 0 });
+    assert.equal(late.next(SOLVED, 60 * min).kind, 'review');
+    assert.deepEqual([late.next(SOLVED, 61 * min), late.over], [null, 'time']);
+    // Reviews only, all done before the time is up.
+    const short = new Daily({ due, minutes: 5, now: 0 });
+    for (let i = 0; i < 2; i++) { const x = short.next(SOLVED, i * 1000); short.record(x.c, true, null, '2026-03-02'); }
+    assert.deepEqual([short.next(SOLVED, 3000), short.over, short.queue.length], [null, 'all', 0]);
+    // Nothing due and no new case: over before it starts.
+    const none = new Daily({ minutes: 5 });
+    assert.deepEqual([none.next(SOLVED, 0), none.over], [null, 'all']);
+    // Free practice keeps no review dates.
+    const free = new Daily({ due, free: true, random: seeded(3) });
+    const f = free.next(SOLVED, 0);
+    assert.equal(free.record(f.c, false, { level: 3, due: '2026-06-01' }, '2026-03-02'), null);
+    assert.deepEqual(free.done.map((x) => x.entry), [null]);
+  });
+
+  test('daily session: cases follow each other on the cube as in a solve, so most reviews need no setup', () => {
+    // One case from each step, in the order of a solve.
+    const ids = (cases) => cases.map((c) => c.id).join();
+    assert.equal(ids(chainOf(['pll-ua', 'oll-sune', 'oll-pi', 'pll-t', 'oll-l', 'pll-z'].map(by))), 'oll-l,oll-sune,pll-t,pll-ua');
+    assert.equal(ids(chainOf(['pll-h', 'oll-t', 'oll-h'].map(by))), 'oll-t,pll-h');
+    // How they sit: any way round, except that a case with several right holds starts as its picture when another follows.
+    for (let seed = 1; seed < 40; seed++) {
+      const spins = chainSpins(['oll-line', 'oll-h', 'pll-y', 'pll-z'].map(by), seeded(seed));
+      assert.deepEqual(spins.slice(0, 3), [0, 0, 0]);
+      assert.ok(spins[3] >= 0 && spins[3] < 4);
+      assert.equal(chainSpins(['pll-h'].map(by), seeded(seed))[0], 0, 'every hold is right: no turn to find');
+    }
+    assert.ok(new Set(Array.from({ length: 40 }, (_, i) => chainSpins(['oll-sune'].map(by), seeded(i + 1))[0])).size === 4, 'a case alone sits every way round');
+    // Every chain of four (and every shorter one): doing each case from the hold the app points to leaves the next one, and at the end the cube is done.
+    const groups = LL_GOALS.map((g) => beginner.filter((c) => c.goal === g));
+    const walk = (cube, chain, note) => {
+      chain.forEach((c, i) => {
+        assert.equal(onCube(cube.toString(), beginner)?.id, c.id, `${note}: ${c.id} shows, and no other case`);
+        cube.apply(`z2 ${holdTurn(cube.toString(), c)} ${c.alg} z2`);
+        assert.ok(reached(cube, c.goal), `${note}: ${c.id} finishes its step`);
+        if (i === chain.length - 1) assert.equal(onCube(cube.toString(), beginner), null, `${note}: nothing left of these steps`);
+      });
+    };
+    const rnd = seeded(7);
+    let chains = 0;
+    for (const a of [null, ...groups[0]]) for (const b of [null, ...groups[1]]) for (const c of [null, ...groups[2]]) for (const d of [null, ...groups[3]]) {
+      const chain = [a, b, c, d].filter(Boolean);
+      if (!chain.length) continue;
+      chains++;
+      const spins = chainSpins(chain, rnd), note = ids(chain);
+      walk(new Cube(chainState(chain, spins)), chain, note);
+      assert.ok(new Cube(chainState(chain, spins)).apply(`z2 ${chain.map((x, i) => `${"U' ".repeat(spins[i])}${x.alg}`).join(' ')} z2`).isSolved(), `${note}: a full chain ends on the solved cube`);
+      // Without the solver: the algorithms backwards, from a cube that is solved up to a turn of the top.
+      const cube = new Cube().apply(`z2 ${'U '.repeat(chains % 4)} z2`);
+      for (const [f, q] of reported(chainAlg(chain, spins))) cube.turn(f, q);
+      walk(cube, chain, `${note}, backwards`);
+    }
+    assert.equal(chains, 4 * 8 * 3 * 5 - 1);
+    assert.equal(chainAlg([by('oll-sune')], [1]), setupAlg(by('oll-sune'), 1), 'one case alone: the setup the ladder uses');
+  });
+
+  /** A whole session on the model cube, with the real solver. `help`: ids that get a hint. `otherHold`: take the last right hold, not the first. */
+  const playDay = (due, { seed = 1, help = [], start = '', otherHold = false } = {}) => {
+    const cube = new Cube().apply(start), random = seeded(seed), d = new Daily({ due, minutes: 5, random, now: 0 }), log = [], ladderWrites = [];
+    for (let step; (step = d.next(cube.toString(), 0));) {
+      const c = step.c, progress = { ...HANDS, names: 2, picture: 5 };
+      const p = new Practice(c, caseHelp(c), { progress: { ...progress }, onSave: () => {}, once: true, blind: true, random, route: () => d.route() });
+      const held = (alg) => { for (const [f, q] of reported(alg)) { cube.turn(f, q); p.move(f, q, cube.toString(), 0); } };
+      assert.equal(p.stage, 'picture', 'a review is the last stage of the ladder');
+      p.prepare(cube.toString(), 0);
+      assert.equal(p.phase === 'preparing', !step.ready, `${c.id}: no setup when it is on the cube already`);
+      if (p.phase === 'preparing') p.solved(p.targets.map((t) => scrambleTo(Solver, p.from, t)), cube.toString(), 0);
+      const setup = p.phase === 'setup' ? parseAlg(p.setup).length : 0;
+      if (setup) held(p.setup);
+      assert.ok(!p.shown, `${c.id}: not named or pictured`);
+      if (p.phase === 'hold') { assert.ok(!p.holdHelp()); held(otherHold ? holdTurns(cube.toString(), c).at(-1) : p.turn); }
+      assert.equal(p.phase, 'run');
+      if (help.includes(c.id)) { p.hint(); assert.ok(p.shown && p.help().arrows, 'the hint names the case and shows the part'); }
+      held(c.alg);
+      assert.equal(p.phase, 'done', `${c.id}: one run, then the session decides`);
+      assert.equal(p.last.clean, !help.includes(c.id));
+      assert.deepEqual({ ...p.progress, picture: 5 }, progress, 'the ladder progress keeps its marks');
+      log.push({ id: c.id, setup, short: !!p.short, kept: d.record(c, p.last.clean, null, '2026-03-02') });
+    }
+    return { log, d, cube, turns: log.reduce((n, x) => n + x.setup, 0) };
+  };
+
+  test('daily session: a whole session across both sets, one case with a hint, few turns between cases', () => {
+    Solver.initSolver();
+    const due = ['oll-sune', 'pll-ua', 'oll-line', 'pll-t', 'oll-pi', 'pll-h', 'oll-l', 'oll-bowtie'].map(by);
+    const { log, d, turns } = playDay(due, { help: ['oll-pi'] });
+    assert.deepEqual(log.map((x) => x.id).sort(), due.map((c) => c.id).sort(), 'every due case is reviewed once');
+    assert.equal(d.over, 'all');
+    for (const x of log) assert.deepEqual(x.kept, x.id === 'oll-pi' ? { level: 0, due: '2026-03-03', last: '2026-03-02' } : { level: 1, due: '2026-03-04', last: '2026-03-02' }, x.id);
+    assert.equal(log.slice(0, 4).map((x) => x.id).join(), 'oll-line,oll-sune,pll-t,pll-ua', 'the first four meet as in a solve');
+    assert.deepEqual(log.slice(1, 4).map((x) => x.setup), [0, 0, 0], 'and three of them need no setup at all');
+    assert.ok(log.filter((x) => !x.setup).length >= 4, 'at least half of the reviews start with the case on the cube');
+    assert.ok(turns / due.length <= 8, `setup turns per reviewed case: ${(turns / due.length).toFixed(1)}`);
+    // The algorithm backwards alone would cost its own length every time.
+    const backwards = due.reduce((n, c) => n + parseAlg(c.alg).length, 0);
+    assert.ok(turns < backwards * 0.8, `${turns} setup turns, against ${backwards} with every algorithm backwards`);
+    // One case alone on a solved cube: its algorithm backwards, no solver setup longer than that.
+    const one = playDay([by('oll-sune')]);
+    assert.ok(one.log[0].short && one.log[0].setup <= 8);
+    // From a scrambled cube, and taking the other right hold where there is one: still every case once, and the cube ends with the last layer done.
+    const messy = playDay(due, { seed: 5, start: "R U F' L2 D B R' U2 F D2", otherHold: true });
+    assert.deepEqual(messy.log.map((x) => x.id).sort(), due.map((c) => c.id).sort());
+    assert.ok(messy.cube.phases('U').f2l, 'the first two layers are whole again');
+  });
+
+  // The picture of a quiz question, as `look` gives it for a case.
+  const seen = (state) => {
+    const side = (x) => state.slice('URFDLB'.indexOf(x) * 9, 'URFDLB'.indexOf(x) * 9 + 3);
+    return { U: state.slice(0, 9), F: side('F'), R: side('R'), B: side('B'), L: side('L') };
+  };
+  const SIDES4 = [...'FRBL'];
+  // What each "spot it" line claims, as a check on the picture. True whichever way the top is turned.
+  const yellowEdges = (v) => [1, 3, 5, 7].filter((i) => v.U[i] === 'U');
+  const yellowCorners = (v) => [0, 2, 6, 8].filter((i) => v.U[i] === 'U');
+  const pairSides = (v) => SIDES4.filter((x) => v[x][0] === 'U' && v[x][2] === 'U');
+  const lightSides = (v) => SIDES4.filter((x) => v[x][0] === v[x][2]);
+  const doneSides = (v) => SIDES4.filter((x) => v[x][0] === v[x][1] && v[x][1] === v[x][2]);
+  // The colour of a side is the colour its two corners show (the corners are in place in the edge step).
+  const edgeGoes = (v) => SIDES4.map((x, i) => SIDES4.findIndex((y) => v[y][0] === v[x][1]) - i).map((n) => (n + 4) % 4);
+  const sideBySide = (list) => list.length === 2 && list[0] + list[1] !== 8; // top corners 0,2,6,8: diagonal pairs add up to 8
+  const others = (v) => SIDES4.flatMap((x) => [0, 2].filter((i) => v[x][i] === 'U').map(() => x));
+  const SPOT = {
+    'oll-line': (v) => ['1,7', '3,5'].includes(yellowEdges(v).join()),
+    'oll-l': (v) => yellowEdges(v).length === 2 && !['1,7', '3,5'].includes(yellowEdges(v).join()),
+    'oll-dot': (v) => yellowEdges(v).length === 0 && v.U[4] === 'U',
+    'oll-sune': (v) => yellowCorners(v).length === 1,
+    'oll-antisune': (v) => yellowCorners(v).length === 1,
+    'oll-h': (v) => yellowCorners(v).length === 0 && ['F,B', 'R,L'].includes(pairSides(v).join()),
+    'oll-pi': (v) => yellowCorners(v).length === 0 && pairSides(v).length === 1,
+    'oll-headlights': (v) => sideBySide(yellowCorners(v)) && pairSides(v).length === 1,
+    'oll-t': (v) => sideBySide(yellowCorners(v)) && pairSides(v).length === 0 && ['F,B', 'R,L'].includes(others(v).join()),
+    'oll-bowtie': (v) => yellowCorners(v).length === 2 && !sideBySide(yellowCorners(v)),
+    'pll-y': (v) => lightSides(v).length === 0,
+    'pll-t': (v) => lightSides(v).length === 1,
+    'pll-ua': (v) => lightSides(v).length === 4 && doneSides(v).length === 1,
+    'pll-ub': (v) => lightSides(v).length === 4 && doneSides(v).length === 1,
+    'pll-h': (v) => lightSides(v).length === 4 && doneSides(v).length === 0 && edgeGoes(v).every((n) => n === 2),
+    'pll-z': (v) => lightSides(v).length === 4 && doneSides(v).length === 0 && edgeGoes(v).every((n) => n === 1 || n === 3),
+  };
+  const everyPicture = () => beginner.flatMap((c) => [0, 1, 2, 3].flatMap((spin) => (c.kind === 'pll' ? [0, 1, 2, 3] : [0]).map((shift) => question(c, spin, shift))));
+
+  test('quiz: every picture shows its case and no other, for all 16 cases at all four top positions', () => {
+    const all = everyPicture();
+    assert.equal(all.length, 10 * 4 + 6 * 16);
+    for (const q of all) {
+      const note = `${q.c.id} at ${q.spin}`, cube = new Cube().apply(`z2 ${q.moves} z2`).toString();
+      assert.equal(q.state, new Cube().apply(q.moves).toString());
+      assert.deepEqual(beginner.filter((c) => holdTurn(cube, c) !== null).map((c) => c.id), [q.c.id], `${note}: the answer is this case and only this one`);
+      assert.deepEqual(q.choices.map((c) => c.id), beginner.filter((c) => c.goal === q.c.goal).map((c) => c.id), `${note}: the choices are the cases of its step`);
+      assert.ok(q.choices.length >= 2 && q.choices.some((c) => c.id === q.c.id));
+      // What "spot it" says is true for the picture as shown, and for no other choice unless the two share their first look.
+      assert.ok(SPOT[q.c.id](seen(q.state)), `${note}: "${q.help.spot}"`);
+      for (const other of q.choices) {
+        if (other.id !== q.c.id && caseHelp(other).spot !== q.help.spot) assert.ok(!SPOT[other.id](seen(q.state)), `${note}: does not look like ${other.id}`);
+      }
+    }
+    // Cases that share a first look are the two pairs told apart by the second look.
+    const twins = beginner.filter((c) => beginner.some((o) => o !== c && o.goal === c.goal && caseHelp(o).spot === caseHelp(c).spot)).map((c) => c.id);
+    assert.deepEqual(twins, ['oll-sune', 'oll-antisune', 'pll-ua', 'pll-ub']);
+  });
+
+  test('quiz: the right way to hold it is right, and the picture after the turn is the hold the text describes', () => {
+    assert.deepEqual(TURNS.map(turnWords), ['It is right already', 'Turn the top once to the left', 'Turn the top once to the right', 'Turn the top half way round']);
+    const steps = { '': 0, U: 1, U2: 2, "U'": 3 };
+    for (const q of everyPicture()) {
+      const c = q.c, note = `${c.id} at ${q.spin}`;
+      assert.ok(q.turns.length > 0, `${note}: there is a right answer`);
+      assert.deepEqual(TURNS.filter((t) => holdsOf(c).includes((q.spin + steps[t]) % 4)).sort(), [...q.turns].sort(), `${note}: the right turns are the ones that reach a hold`);
+      for (const t of TURNS) {
+        // Right means: from there the algorithm finishes its step. Wrong means it does not.
+        const works = reached(new Cube().apply(`z2 ${q.moves} ${t} ${c.alg} z2`), c.goal);
+        assert.equal(works, q.turns.includes(t), `${note}: ${turnWords(t)}`);
+        assert.equal(holdFeedback(q, t).right, works);
+      }
+      for (const t of q.turns) {
+        const v = seen(turned(q, t)), marks = q.help.mark.map((m) => v[m[0]][m[1]]);
+        const fb = holdFeedback(q, t);
+        assert.ok(fb.turn === t && fb.lines[0] === q.help.hold);
+        if (c.kind === 'oll') assert.ok(marks.every((x) => x === 'U'), `${note}: the marked stickers are yellow in the hold`);
+        // The second look of the twins, as their texts put it.
+        if (c.id === 'oll-sune') assert.ok(v.U[6] === 'U' && v.F[2] === 'U' && v.R[0] !== 'U', `${note}: corner front left, front right faces you`);
+        if (c.id === 'oll-antisune') {
+          assert.ok(v.U[2] === 'U' && v.F[0] === 'U', `${note}: corner back right, front left faces you`);
+          const w = seen(turned(q, `${t} U2`)); // the yellow corner brought to the front left, as the "which one is it" line says
+          assert.ok(w.U[6] === 'U' && w.R[0] === 'U' && w.F[2] !== 'U', `${note}: yellow to the right`);
+        }
+        if (c.id === 'oll-pi') assert.ok(pairSides(v).join() === 'L', `${note}: pair on the left`);
+        if (c.id === 'oll-h') assert.ok(pairSides(v).join() === 'F,B', `${note}: pairs front and back`);
+        if (c.id === 'oll-headlights') assert.ok(pairSides(v).join() === 'F' && yellowCorners(v).join() === '0,2', `${note}: headlights face you`);
+        if (c.id === 'oll-t') assert.ok(yellowCorners(v).join() === '2,8', `${note}: corners on the right`);
+        if (c.id === 'oll-bowtie') assert.ok(yellowCorners(v).join() === '2,6' && v.F[2] === 'U', note);
+        if (c.id === 'oll-line') assert.ok(yellowEdges(v).join() === '3,5', `${note}: the line lies flat`);
+        if (c.id === 'oll-l') assert.ok(yellowEdges(v).join() === '5,7', `${note}: edges at the front and on the right`);
+        if (c.id === 'pll-t') assert.ok(lightSides(v).join() === 'L', `${note}: headlights on the left`);
+        if (c.id === 'pll-ua') assert.ok(doneSides(v).join() === 'B' && v.F[1] === v.R[0], `${note}: done side at the back, front edge has the colour of the right side`);
+        if (c.id === 'pll-ub') assert.ok(doneSides(v).join() === 'B' && v.F[1] === v.L[0], `${note}: done side at the back, front edge has the colour of the left side`);
+        if (c.id === 'pll-z') assert.ok(v.F[1] === v.R[0], `${note}: front edge has the colour of the right side`);
+      }
+      // A wrong answer is told the easiest right turn, in the words of the hold check.
+      const wrong = TURNS.find((t) => !q.turns.includes(t));
+      if (wrong !== undefined) {
+        const fb = holdFeedback(q, wrong), best = q.turns[0];
+        assert.ok(!fb.right && fb.turn === best && fb.head === `Not quite. ${best ? holdSay(best) : 'It is right already.'}`, note);
+      } else assert.ok(/^Any way round/.test(q.help.hold), `${note}: every answer is right only where the text says so`);
+    }
+  });
+
+  test('quiz: what is said about an answer, the round and its summary', () => {
+    const text = (f) => [f.head, ...f.lines].join(' ');
+    for (const q of everyPicture().filter((x) => x.spin === 1)) {
+      const yes = caseFeedback(q, q.c.id);
+      assert.ok(yes.right && yes.head === `Yes, ${q.c.name}.` && yes.lines.join() === q.help.spot);
+      for (const other of q.choices.filter((c) => c.id !== q.c.id)) {
+        const no = caseFeedback(q, other.id);
+        assert.ok(!no.right && no.head === `Not this one. It is ${q.c.name}.` && no.lines.length === 2 && no.lines[0].includes(q.help.spot), `${q.c.id} taken for ${other.id}`);
+        assert.ok(!/[—–;]/.test(text(no)) && !/undefined/.test(text(no)));
+      }
+    }
+    assert.match(text(caseFeedback(question(by('oll-antisune'), 2), 'oll-sune')), /Yellow towards you is Sune, yellow to the right is Antisune\./);
+    assert.match(text(caseFeedback(question(by('pll-ub'), 3, 1), 'pll-ua')), /Once you hold it the right way: Done side at the back\. The front edge has the colour of the left side\. If the front edge has the colour of the right side, it is Ua\./);
+    assert.match(text(caseFeedback(question(by('oll-pi'), 3), 'oll-h')), /Pi: No yellow corner on top\. Only one side shows a pair of yellow stickers\. H: No yellow corner/);
+    assert.equal(holdFeedback(question(by('oll-line'), 1), 'U').lines[1], 'The other way round works as well.');
+    assert.equal(holdFeedback(question(by('oll-dot'), 1), 'U2').lines.length, 1);
+    assert.equal(holdFeedback(question(by('oll-sune'), 0), '').head, 'Yes, nothing to turn.');
+    // The pool: the cases that have been started, filled up to three from the start of the path.
+    const pool = (rungs) => quizPool(rungs).map((c) => c.id).join();
+    assert.equal(pool({}), 'oll-line,oll-l,oll-dot');
+    assert.equal(pool({ 'pll-y': { done: ['watch'] } }), 'pll-y,oll-line,oll-l,oll-dot');
+    assert.equal(pool({ ...inHands('oll-line', 'oll-sune'), 'oll-l': { done: ['watch'] }, 'pll-h': { done: [] } }), 'oll-line,oll-l,oll-sune');
+    // A round: ten pictures from the pool, mixed, never the same case twice running, every top position coming up.
+    for (let seed = 1; seed < 30; seed++) {
+      const cases = [by('oll-line'), by('oll-sune'), by('pll-ua')], round = buildRound(cases, seeded(seed));
+      assert.equal(round.length, ROUND);
+      assert.ok(round.every((q, i) => cases.includes(q.c) && q.c !== round[i - 1]?.c));
+      assert.ok(cases.every((c) => round.filter((q) => q.c === c).length >= 3), 'each case comes up about as often');
+    }
+    assert.equal(new Set(Array.from({ length: 30 }, (_, i) => buildRound([by('oll-l')], seeded(i + 1), 4).map((q) => q.spin)).flat()).size, 4);
+    const round = buildRound([by('oll-line'), by('oll-sune')], seeded(2), 4);
+    const res = roundResult(round, [{ caseRight: true, holdRight: true }, { caseRight: false, holdRight: true }, { caseRight: true, holdRight: false }, { caseRight: true, holdRight: true }]);
+    assert.deepEqual([res.clean, res.of, res.again.map((c) => c.id).sort().join()], [2, 4, 'oll-line,oll-sune']);
   });
 }
 

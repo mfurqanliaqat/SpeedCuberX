@@ -69,8 +69,13 @@ const works = (cube, c) => !doneUpToTurn(cube, c.goal) && doneUpToTurn(heldRun(c
  * is one already, 'U', "U'" or 'U2' otherwise, null if the case is not there.
  */
 export function holdTurn(facelets, c) {
+  return holdTurns(facelets, c)[0] ?? null;
+}
+
+/** Every turn of the top that brings the case into a hold its algorithm works from, the easiest first. Empty if the case is not there. */
+export function holdTurns(facelets, c) {
   const cube = new Cube(facelets);
-  return TOP_TURNS.find((u) => works(heldRun(cube, u), c)) ?? null;
+  return TOP_TURNS.filter((u) => works(heldRun(cube, u), c));
 }
 
 /** Which of the four top positions are a correct hold: 0 is the picture, n is n turns of the top to the left from it. */
@@ -129,9 +134,17 @@ export function partPlan(chunks) {
  * `progress` is what is kept per case: { done: [stage ids], names, picture,
  * hands } with names and picture the clean runs in a row and `hands` the day
  * the case got "in the hands".
+ *
+ * Three options are for the daily session (daily.js):
+ *   once   after a run the phase is 'done' and whoever owns the practice decides what follows
+ *   blind  a review: the case is not named or pictured until help is needed (`shown`)
+ *   route  (facelets) => { targets, short: { alg, last } }: where the solver
+ *          should take the cube (the shortest way to any of `targets` is used),
+ *          and the way without the solver, used where it is no longer and the
+ *          cube has the step of the case `last` finished
  */
 export class Practice {
-  constructor(c, help, { progress, random = Math.random, today = () => new Date().toISOString().slice(0, 10), onSave = () => {} } = {}) {
+  constructor(c, help, { progress, random = Math.random, today = () => new Date().toISOString().slice(0, 10), onSave = () => {}, once = false, blind = false, route = null } = {}) {
     this.c = c;
     this.chunks = help.chunks;
     this.plan = partPlan(help.chunks);
@@ -141,12 +154,17 @@ export class Practice {
     this.trace = null;
     this.today = today;
     this.onSave = onSave;
+    this.once = once;
+    this.blind = blind;
+    this.route = route;
     // Carry on after the furthest step passed (a step may have been jumped over).
     const reached = STAGES.findLastIndex((s) => this.met(s.id));
     this.choose(STAGES[Math.min(reached + 1, STAGES.length - 1)].id);
   }
 
   met(stage) { return this.progress.done.includes(stage); }
+  /** True if the case may be named and pictured: always, except in a review that has needed no help so far. */
+  get shown() { return !this.blind || this.holdShown || !this.clean; }
   get inHands() { return !!this.progress.hands; }
   /** Clean runs in a row in a fading stage, and how many it takes. */
   count(stage = this.stage) { return [Math.min(this.progress[stage] || 0, NEED[stage]), NEED[stage]]; }
@@ -182,7 +200,7 @@ export class Practice {
     this.spin = this.fading() && this.holds.length < 4 ? Math.floor(this.random() * 4) : 0;
     this.again = this.short = this.undo = false;
     if (holdTurn(facelets, this.c) !== null) return this.toHold(facelets, now); // it is on the cube already
-    if (flows(facelets, this.c)) {
+    if (!this.route && flows(facelets, this.c)) {
       this.again = ownSetup(this.c.alg);
       this.short = true;
       return this.beginSetup(setupAlg(this.c, this.spin), facelets, now);
@@ -192,16 +210,25 @@ export class Practice {
       this.undo = true;
       return this.beginSetup(flipNames(back.map(formatMove).join(' ')), facelets, now);
     }
-    this.target = caseTarget(this.c.goal, this.c.alg, this.spin);
+    const route = this.route?.(facelets);
+    this.targets = route?.targets ?? [caseTarget(this.c.goal, this.c.alg, this.spin)];
+    this.target = this.targets[0];
+    this.shortWay = route?.short && flows(facelets, route.short.last) ? route.short.alg : null;
     this.from = facelets;
     this.phase = 'preparing';
   }
 
-  /** The solver's answer for `from` → `target`, in the cube's own names. */
-  solved(setup, facelets, now = 0) {
+  /** The solver's answer for `from` → each of `targets`, in the cube's own names. The shortest one is used. */
+  solved(setups, facelets, now = 0) {
     if (this.phase !== 'preparing') return;
     if (facelets !== this.from) return this.prepare(facelets, now); // turned meanwhile
-    this.beginSetup(flipNames(setup), facelets, now);
+    const length = (alg) => parseAlg(alg).length;
+    let setup = flipNames([].concat(setups).reduce((a, b) => (length(b) < length(a) ? b : a)));
+    if (this.shortWay && length(this.shortWay) <= length(setup)) {
+      this.short = true;
+      setup = this.shortWay;
+    }
+    this.beginSetup(setup, facelets, now);
   }
 
   beginSetup(alg, facelets, now) {
@@ -324,6 +351,7 @@ export class Practice {
       this.stage = STAGES[STAGES.findIndex((s) => s.id === stage) + 1].id;
       this.last.next = this.stage;
     }
+    if (this.once) { this.phase = 'done'; return; }
     this.prepare(facelets, now);
   }
 }
