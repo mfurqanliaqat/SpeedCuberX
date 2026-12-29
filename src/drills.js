@@ -23,8 +23,9 @@ const count = (alg) => alg.split(' ').filter(Boolean).length;
  * bar, plus a side panel the drill fills in. `getCube` returns the live cube
  * model, which main.js keeps up to date before calling onMove.
  */
-class DrillView {
-  constructor(el, { getCube, isConnected, title, subtitle }) {
+export class DrillView {
+  /** `timed: false` leaves the clock out: the practice ladder of Learn is built on this frame too. */
+  constructor(el, { getCube, isConnected, title, subtitle, timed = true }) {
     this.el = el;
     this.getCube = getCube;
     this.isConnected = isConnected;
@@ -33,7 +34,7 @@ class DrillView {
       <div class="drill-layout">
         <section class="center">
           <div class="view-title">${title}<span>${subtitle}</span></div>
-          <div class="clock"><div class="time" data-id="time">0.00</div><div class="status" data-id="status"></div></div>
+          <div class="clock">${timed ? '<div class="time" data-id="time">0.00</div>' : ''}<div class="status" data-id="status"></div></div>
           <div class="cube-stage" data-id="stage"></div>
           <div class="scramble-bar">
             <div class="scramble-label" data-id="label"></div>
@@ -353,15 +354,15 @@ export class AlgDrill extends DrillView {
     this.nextCase();
   }
 
-  /** Practise one chosen case (from the Learn page) instead of a random one. */
-  practise(id, setId) {
+  /** One chosen case (from the Learn page) instead of a random one: walked through, or with `timed` set up for timing. */
+  practise(id, setId, { timed = false } = {}) {
     if (this.phase === 'running') return;
     const from = SETS.find((s) => (setId ? s.id === setId : true) && casesOf(s).some((a) => a.id === id));
     if (!from) return;
     this.case = casesOf(from).find((a) => a.id === id);
     if (!this.opts.sets.includes(from.id)) { this.opts.sets = [...this.opts.sets, from.id]; drills.set('alg-opts', this.opts); }
-    this.auf = 0;
-    this.teach = true; // walk through it, as the Learn page promised
+    this.auf = timed ? Math.floor(Math.random() * 4) : 0;
+    this.teach = !timed; // walk through it, as the Learn page promised
     this.result = null;
     this.notice = null;
     this.nextCase(true);

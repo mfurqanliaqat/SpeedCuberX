@@ -70,7 +70,7 @@ const link = new GanLink({
     if (state === 'connected') sessionStorage.setItem('connectedOnce', '1');
     if (state === 'disconnected' && wantConnected) scheduleRetry();
     timer?.render();
-    drillViews[activeView]?.render();
+    liveViews[activeView]?.render();
   },
   onEvent(e) {
     if (e.type === 'MOVE') {
@@ -81,7 +81,7 @@ const link = new GanLink({
         timer.animate(e);
       } else {
         session.cube.turn(e.move[0], e.direction ? 3 : 1);
-        drillViews[activeView]?.onMove(e);
+        liveViews[activeView]?.onMove(e);
         stale = true;
       }
     } else if (e.type === 'FACELETS') {
@@ -89,7 +89,7 @@ const link = new GanLink({
         pendingSync = false;
         if (e.facelets !== session.cube.toString()) {
           session.sync(e.facelets);
-          for (const d of Object.values(drillViews)) d.resync();
+          for (const d of Object.values(liveViews)) d.resync();
         }
       }
     } else if (e.type === 'BATTERY') {
@@ -154,7 +154,7 @@ const actions = {
   markSolved: () => {
     link.send('REQUEST_RESET');
     session.markSolved();
-    for (const d of Object.values(drillViews)) d.resync();
+    for (const d of Object.values(liveViews)) d.resync();
   },
   setTraining: (training) => { showView('cfop', training); },
 };
@@ -176,7 +176,10 @@ const historyTab = new HistoryTab($('#tab-history'), {
 });
 const learn = new LearnTab($('#tab-learn'), {
   practise: (id, setId) => { showView('algs'); drillViews.algs.practise(id, setId); },
+  time: (id, setId) => { showView('algs'); drillViews.algs.practise(id, setId, { timed: true }); },
   train: (step) => showView('cfop', step),
+  getCube: () => session.cube,
+  isConnected: () => link.connected,
 });
 const achievements = new AchievementsTab($('#tab-achievements'));
 
@@ -218,6 +221,8 @@ const drillViews = {
   muscle: new MuscleDrill($('#tab-muscle'), drillOpts),
   algs: new AlgDrill($('#tab-algs'), drillOpts),
 };
+// Every view that follows the turns of the cube: the drills, and Learn while a case is practised.
+const liveViews = { ...drillViews, learn };
 
 // ---------- Settings page ----------
 
@@ -233,7 +238,7 @@ const settingsTab = new SettingsTab($('#tab-settings'), {
     // Drills written for the hold (finger tricks) start over in the new one.
     if (applyHold()) for (const d of Object.values(drillViews)) d.resync();
     timer.render();
-    drillViews[activeView]?.render();
+    liveViews[activeView]?.render();
   },
 });
 
@@ -246,7 +251,7 @@ function showView(view, training) {
   const prev = activeView;
   activeView = view;
   glow.clear();
-  drillViews[prev]?.hide();
+  liveViews[prev]?.hide();
   timer.active = view === 'cfop';
   const section = view === 'cfop' ? 'timer' : view;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + section));
@@ -269,9 +274,9 @@ function showView(view, training) {
   }
   placePlayer(section);
   $('#cfop-current').textContent = view === 'cfop' && session.training !== 'full' ? TRAIN_LABEL[session.training] : '';
-  drillViews[view]?.show();
-  if (view === 'history') historyTab.render();
   if (view === 'learn') learn.render();
+  liveViews[view]?.show();
+  if (view === 'history') historyTab.render();
   if (view === 'achievements') achievements.render();
   if (view === 'settings') settingsTab.render();
   document.querySelector('#player').classList.toggle('active', view === 'achievements');
