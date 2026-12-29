@@ -16,6 +16,7 @@ import '@fontsource-variable/nunito';
 import { settings, solves, cubeMac } from './store.js';
 import { warmUpSolver } from './solver.js';
 import { warmUpCross } from './cross.js';
+import { MoveVoice } from './speech.js';
 
 const $ = (s) => document.querySelector(s);
 let list = solves.all();
@@ -28,6 +29,7 @@ function applyHold() {
   return changed;
 }
 applyHold();
+const voice = new MoveVoice(); // says each turn aloud when switched on in Preferences
 let timer = null; // assigned below; session and link callbacks can fire before that
 
 const saveSolve = (record) => {
@@ -72,6 +74,7 @@ const link = new GanLink({
   },
   onEvent(e) {
     if (e.type === 'MOVE') {
+      if (cfg.speakMoves) voice.say(e.move);
       // The CFOP session owns the live cube model; other views just read it.
       if (activeView === 'cfop') {
         session.move(e);
@@ -225,6 +228,8 @@ const settingsTab = new SettingsTab($('#tab-settings'), {
     cfg = settings.get();
     applyTheme();
     session.inspection = cfg.inspection;
+    if (!cfg.speakMoves) voice.stop();
+    else if ('speakMoves' in patch) voice.warmUp();
     // Drills written for the hold (finger tricks) start over in the new one.
     if (applyHold()) for (const d of Object.values(drillViews)) d.resync();
     timer.render();
@@ -344,6 +349,7 @@ $('#import-btn').onclick = () => {
 };
 
 initUpdates(cfg.autoUpdate);
+if (cfg.speakMoves) voice.warmUp();
 warmUpSolver();
 warmUpCross();
 if (cfg.autoConnect && window.native) connect(true);
