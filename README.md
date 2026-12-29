@@ -44,6 +44,8 @@ After the first connection it reconnects by itself when the app opens or the cub
 
 Hold the cube the way you like: under Preferences → *My Cube* → *Cube orientation*, pick the colour on top and the colour facing you (white on top and green in front by default). Scramble and setup moves are shown for that hold, and the 3D cube turns with it. By default the cube is shown turned over while solving, so the cross is on the bottom.
 
+The app can say each turn aloud as you make it ("R", "R prime", "U two"): switch on Preferences → *Sound* → *Speak moves*. It is off by default. When you turn fast it skips turns rather than fall behind.
+
 If the app and your real cube disagree, press **Sync** (reads the cube's state) or, with the real cube solved, **My cube is solved**.
 
 ## Supported cubes
@@ -65,6 +67,7 @@ Only the first one is tested by the author; reports about the others are welcome
 - `src/cube.js`: 54-sticker cube model; moves are derived from geometry, phases (cross / first layer / F2L / OLL / solved) work for any face.
 - `src/session.js`: scramble → inspection → solve flow, split detection, timing from the cube's clock (csTimer-style linear fit).
 - `src/gan.js`: wrapper over [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth).
+- `src/speech.js`: the words for each move and the voice that says them (built-in speech, no audio files).
 - `src/view3d.js`: three.js cube; `src/net.js`: flat net and case diagrams.
 - `src/style.css`: also holds the shared form controls: `<input type="checkbox" class="switch">`, `<select class="select">` and the info tip `<button class="info-tip" data-tip="…">i</button>`. Use these instead of plain checkboxes and selects.
 - `electron/main.cjs`: window, auto-selects the cube instead of Chrome's picker, grants the user gesture for auto-connect.

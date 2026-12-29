@@ -11,6 +11,7 @@ import { bestWhiteCross } from '../src/cross.js';
 import { AlgGuide } from '../src/guide.js';
 import { caseTarget, stepDone, recognise } from '../src/algCase.js';
 import { randomScramble, ScrambleTracker, simplify } from '../src/scramble.js';
+import { spokenMove, parseMove, MoveVoice } from '../src/speech.js';
 import { hold, frame, frontsFor, held, cubeNames, restView, solveView, validHold } from '../src/hold.js';
 
 let failed = 0;
@@ -429,6 +430,94 @@ test('help card: every case has its texts, and the holding hints match the cube 
   assert.ok(look('pll-ub').B === 'BBB' && look('pll-ub').F[1] === 'L', 'Ub: bar at the back, front edge belongs left');
   assert.ok(look('pll-h').F[1] === 'B' && look('pll-h').R[1] === 'L', 'H: edges belong opposite');
   assert.ok(look('pll-z').F[1] === 'R' && look('pll-z').R[1] === 'F', 'Z: front edge belongs right');
+});
+
+test('spoken moves: plain, prime and double turns', () => {
+  // Small letters: the Mac reads a lone capital as "capital R".
+  assert.equal(spokenMove('R'), 'r');
+  assert.equal(spokenMove("R'"), 'r prime');
+  assert.equal(spokenMove('U2'), 'u two');
+  assert.equal(spokenMove("U2'"), 'u two');
+  assert.equal(spokenMove("D3"), 'd prime');
+  for (const f of 'URFDLB') assert.equal(spokenMove(f + "'"), f.toLowerCase() + ' prime');
+});
+
+test('spoken moves: wide turns, slices and rotations', () => {
+  assert.equal(spokenMove('r'), 'wide r');
+  assert.equal(spokenMove("Rw'"), 'wide r prime');
+  assert.equal(spokenMove('f2'), 'wide f two');
+  assert.equal(spokenMove("M'"), 'm prime');
+  assert.equal(spokenMove('E2'), 'e two');
+  assert.equal(spokenMove('S'), 's');
+  assert.equal(spokenMove('x'), 'x');
+  assert.equal(spokenMove("y'"), 'y prime');
+  assert.equal(spokenMove('z2'), 'z two');
+});
+
+test('spoken moves: every move the app can write has words, anything else has none', () => {
+  for (const f of 'URFDLBMESxyzurfdlb') {
+    for (const amount of [1, 2, 3]) assert.ok(spokenMove(formatMove({ base: f, amount })), f + amount);
+    assert.equal(spokenMove({ base: f, amount: 3 }), spokenMove(f + "'"));
+  }
+  for (const junk of ['', 'Q', 'R4', 'RU', "R''", null, undefined]) assert.equal(spokenMove(junk), '', String(junk));
+  assert.deepEqual(parseMove("R'"), { base: 'R', amount: 3 });
+  assert.equal(parseMove('R4'), null);
+});
+
+test('voice keeps up with fast turning: one move waits at most, same face joins', () => {
+  const said = [];
+  const synth = { speak: (u) => said.push(u), cancel() { this.cancelled = true; }, getVoices: () => [] };
+  class Utterance { constructor(text) { this.text = text; } }
+  let now = 0;
+  const voice = new MoveVoice({ synth, Utterance, clock: () => now });
+  const finish = () => said[said.length - 1].onend();
+  const texts = () => said.map((u) => u.text);
+
+  voice.say('R'); // spoken at once
+  now = 1000;
+  for (const m of ['U', "R'", 'F', "L'"]) voice.say(m); // turned while "R" is still being said
+  assert.deepEqual(texts(), ['r']);
+  finish();
+  assert.deepEqual(texts(), ['r', 'l prime'], 'only the newest move is said next');
+  assert.ok(said[1].rate > 1 && said[1].lang === 'en-US');
+  voice.say('U'); voice.say('U'); // a double turn while the voice is busy
+  finish();
+  assert.deepEqual(texts().slice(2), ['u two']);
+  voice.say('D'); voice.say("D'"); // turned and turned back: nothing to say
+  finish();
+  assert.equal(said.length, 3);
+  finish(); // a late second "finished" from the voice changes nothing
+  voice.say("B'");
+  assert.deepEqual(texts().slice(3), ['b prime'], 'idle again: the next move is said at once');
+  voice.say('F');
+  voice.stop();
+  assert.ok(synth.cancelled);
+  voice.say('L2');
+  assert.deepEqual(texts().slice(4), ['l two'], 'after stopping, nothing old is said');
+  finish();
+
+  // A double turn from rest: the second quarter turn comes right after the first.
+  now = 5000; voice.say("U'");
+  synth.cancelled = false;
+  now = 5080; voice.say("U'");
+  assert.ok(synth.cancelled, 'the first word is cut short');
+  said[5].onerror(); // the voice reports that it stopped
+  assert.deepEqual(texts().slice(5), ['u prime', 'u two'], 'starts over as a double turn');
+  voice.say('R');
+  finish();
+  assert.deepEqual(texts().slice(7), ['r']);
+  finish();
+  now = 6000; voice.say('F');
+  now = 6500; voice.say('F'); // too late to start over: said as it comes
+  finish();
+  assert.deepEqual(texts().slice(8), ['f', 'f']);
+  clearTimeout(voice.guard);
+});
+
+test('voice does nothing where the Mac cannot speak', () => {
+  const voice = new MoveVoice({ synth: undefined, Utterance: undefined });
+  voice.say('R');
+  voice.stop();
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

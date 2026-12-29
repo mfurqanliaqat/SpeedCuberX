@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   autoUpdate: true, // look for a new version when the app opens
   training: 'full', // phased training tab on the Timer
   theme: 'system', // light, dark or system
+  speakMoves: false, // say each turn aloud
 };
 
 export const settings = {
