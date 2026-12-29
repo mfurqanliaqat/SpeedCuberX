@@ -28,26 +28,34 @@ export function netSvg(facelets, scheme) {
   return `<svg viewBox="0 0 ${fw * 4} ${fw * 3}" class="net" role="img" aria-label="Cube net">${out}</svg>`;
 }
 
-/** Top view of the last layer with the side stickers around it. */
-export function llSvg(facelets, kind) {
+/**
+ * Top view of the last layer with the side stickers around it. `marks` rings
+ * single stickers: 'U0'..'U8' on top, and 'F0'..'F2', 'R0'.., 'B0'.., 'L0'..
+ * for the top row of a side as that side is seen from outside.
+ */
+export function llSvg(facelets, kind, marks = []) {
   const U = face(facelets, 'U'), F = face(facelets, 'F'), R = face(facelets, 'R');
   const B = face(facelets, 'B'), L = face(facelets, 'L');
   const color = (c) => (kind === 'oll' ? (c === 'U' ? LL_SCHEME.U : GRAY) : LL_SCHEME[c]);
-  const s = 22, gap = 3, side = 7, o = side + gap * 2;
-  let out = '';
+  const s = 22, gap = 3, side = 7, o = side + gap * 2, ring = 0.6;
+  let out = '', rings = '';
+  const draw = (id, x, y, w, h, c) => {
+    out += sticker(x, y, w, h, color(c));
+    if (marks.includes(id)) rings += `<rect x="${x - ring}" y="${y - ring}" width="${w + ring * 2}" height="${h + ring * 2}" rx="${Math.min(w, h) * 0.18 + ring}" fill="none" stroke="currentColor" stroke-width="1.8"/>`;
+  };
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-    out += sticker(o + c * (s + gap), o + r * (s + gap), s, s, color(U[r * 3 + c]));
+    draw(`U${r * 3 + c}`, o + c * (s + gap), o + r * (s + gap), s, s, U[r * 3 + c]);
   }
   const far = o + 3 * (s + gap);
   for (let i = 0; i < 3; i++) {
     const p = o + i * (s + gap);
-    out += sticker(p, gap, s, side, color(B[2 - i]));
-    out += sticker(p, far, s, side, color(F[i]));
-    out += sticker(gap, p, side, s, color(L[i]));
-    out += sticker(far, p, side, s, color(R[2 - i]));
+    draw(`B${2 - i}`, p, gap, s, side, B[2 - i]);
+    draw(`F${i}`, p, far, s, side, F[i]);
+    draw(`L${i}`, gap, p, side, s, L[i]);
+    draw(`R${2 - i}`, far, p, side, s, R[2 - i]);
   }
   const size = far + side + gap;
-  return `<svg viewBox="0 0 ${size} ${size}" class="ll" role="img" aria-label="Case diagram">${out}</svg>`;
+  return `<svg viewBox="0 0 ${size} ${size}" class="ll${marks.length ? ' marked' : ''}" role="img" aria-label="Case diagram">${out}${rings}</svg>`;
 }
 
 // The pieces of the front-right pair, by the colours they carry (yellow-on-top frame).

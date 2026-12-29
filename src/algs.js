@@ -1,30 +1,37 @@
 // Algorithms for the beginner → CFOP path. All are written for yellow on top,
 // white on bottom, and are checked in test/cube.test.js.
 
+// The 2-look cases are in the order they are best learned: each one builds on
+// the ones before it. `sub` sorts the yellow-face cases by how many yellow
+// corners are on top. `alts` are other algorithms for the same job, kept as
+// data for a later choice; an alt with an `id` is a case of the full set.
+// How to spot, hold and break down each case is in caseHelp.js.
+
 export const OLL_EDGES = [
-  { id: 'oll-line', name: 'Line', alg: "F R U R' U' F'", note: 'Hold the line horizontally.' },
-  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'", note: 'Hold the L at the front and right.' },
-  { id: 'oll-dot', name: 'Dot', alg: "F R U R' U' F' f R U R' U' f'", note: 'Line, then L.' },
+  { id: 'oll-line', name: 'Line', alg: "F R U R' U' F'" },
+  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'" },
+  { id: 'oll-dot', name: 'Dot', alg: "F R U R' U' F' f R U R' U' f'" },
 ];
 
 export const OLL_CORNERS = [
-  { id: 'oll-sune', name: 'Sune', alg: "R U R' U R U2 R'" },
-  { id: 'oll-antisune', name: 'Antisune', alg: "R U2 R' U' R U' R'" },
-  { id: 'oll-h', name: 'H', alg: "R U R' U R U' R' U R U2 R'" },
-  { id: 'oll-pi', name: 'Pi', alg: "R U2 R2 U' R2 U' R2 U2 R" },
-  { id: 'oll-headlights', name: 'Headlights', alg: "R2 D R' U2 R D' R' U2 R'" },
-  { id: 'oll-t', name: 'T', alg: "r U R' U' r' F R F'" },
-  { id: 'oll-bowtie', name: 'Bowtie', alg: "F' r U R' U' r' F R" },
+  { id: 'oll-sune', name: 'Sune', sub: 'one', alg: "R U R' U R U2 R'" },
+  { id: 'oll-antisune', name: 'Antisune', sub: 'one', alg: "R U2 R' U' R U' R'", alts: [{ alg: "L' U' L U' L' U2 L", label: 'Left-hand mirror' }] },
+  { id: 'oll-h', name: 'H', sub: 'none', alg: "F R U R' U' R U R' U' R U R' U' F'", alts: [{ alg: "R U R' U R U' R' U R U2 R'", label: 'Faster' }] },
+  { id: 'oll-pi', name: 'Pi', sub: 'none', alg: "R U2 R2 U' R2 U' R2 U2 R" },
+  { id: 'oll-headlights', name: 'Headlights', sub: 'two', alg: "R2 D R' U2 R D' R' U2 R'" },
+  { id: 'oll-t', name: 'T', sub: 'two', alg: "r U R' U' r' F R F'" },
+  { id: 'oll-bowtie', name: 'Bowtie', sub: 'two', alg: "F' r U R' U' r' F R" },
 ];
 
+// Either corner algorithm puts the corners in place; the edges come after.
 export const PLL_CORNERS = [
-  { id: 'pll-a', name: 'Headlights (Aa)', alg: "x R' U R' D2 R U' R' D2 R2 x'", note: 'Headlights in the back.' },
-  { id: 'pll-y', name: 'Diagonal (Y)', alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'" },
+  { id: 'pll-y', name: 'Diagonal (Y perm)', alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'" },
+  { id: 'pll-t', name: 'Headlights (T perm)', alg: "R U R' U' R' F R2 U' R' U' R U R' F'", alts: [{ id: 'pll-a', alg: "x R' U R' D2 R U' R' D2 R2 x'", label: 'Faster' }] },
 ];
 
 export const PLL_EDGES = [
-  { id: 'pll-ua', name: 'Ua', alg: "R U' R U R U R U' R' U' R2", note: 'Solved bar in the back.' },
-  { id: 'pll-ub', name: 'Ub', alg: "R2 U R U R' U' R' U' R' U R'", note: 'Solved bar in the back.' },
+  { id: 'pll-ua', name: 'Ua', alg: "R U' R U R U R U' R' U' R2" },
+  { id: 'pll-ub', name: 'Ub', alg: "R2 U R U R' U' R' U' R' U R'" },
   { id: 'pll-h', name: 'H', alg: 'M2 U M2 U2 M2 U M2' },
   { id: 'pll-z', name: 'Z', alg: "M2 U M2 U M' U2 M2 U2 M' U2" },
 ];

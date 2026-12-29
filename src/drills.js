@@ -6,6 +6,7 @@ import { TRIGGERS } from './algs.js';
 import { METHODS, allSets, casesOf } from './methods.js';
 import { caseSvg } from './net.js';
 import { caseHelp } from './caseHelp.js';
+import { casePicture, sheetHtml } from './caseSheet.js';
 import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { movesHtml, glow, clockLoop, held, cubeNames, restView, restText, fixesOf } from './ui.js';
@@ -388,14 +389,13 @@ export class AlgDrill extends DrillView {
     const dlg = this.helpDialog ??= document.body.appendChild(Object.assign(document.createElement('dialog'), { className: 'help-dialog' }));
     const part = (title, body) => (body ? `<section><h4>${title}</h4>${body}</section>` : '');
     dlg.innerHTML = `<form method="dialog">
-      <header>${caseSvg(new Cube().apply(invertAlg(c.alg)).toString(), c.kind)}
+      <header>${casePicture(c, h)}
         <div><small>${c.set}${c.group ? ` · ${c.group}` : ''}</small><h2>${c.name}</h2>
           <code>${c.alg}</code><span class="muted">${h.turns} turns</span></div></header>
-      ${part('How to spot it', h.spot && `<p>${h.spot}</p>`)}
-      ${part('How to hold it', `<p>${h.hold}</p>`)}
+      ${sheetHtml(h)}
       ${part('When it comes up', `<p>${h.when}</p>`)}
       ${part('Tips', h.tips.length ? `<ul>${h.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : '')}
-      ${part('Finger tricks inside', h.tricks.length ? `<ul>${h.tricks.map((t) => `<li><b>${t.name}</b> <code>${t.alg}</code></li>`).join('')}</ul>` : '')}
+      ${part('Finger tricks inside', !h.own && h.tricks.length ? `<ul>${h.tricks.map((t) => `<li><b>${t.name}</b> <code>${t.alg}</code>${t.wide ? ' <span class="muted">with a two-layer turn</span>' : ''}</li>`).join('')}</ul>` : '')}
       <div class="row end gap">
         ${this.phase === 'guided' ? '' : '<button class="btn" value="walk">Walk me through it</button>'}
         <button class="btn primary" value="ok" autofocus>Got it</button>
@@ -568,7 +568,7 @@ export class AlgDrill extends DrillView {
     } else if (this.phase === 'guided') {
       const g = this.algGuide, turn = g.wholeCube();
       // Nothing turned yet (leading rotations don't count): say how to hold the case.
-      const start = g.steps.slice(0, g.index).every((st) => st.kind === 'rotation'), note = c.note ? `${c.note} ` : '';
+      const start = g.steps.slice(0, g.index).every((st) => st.kind === 'rotation'), h = caseHelp(c), note = h.own && this.moves() === c.alg ? `${h.hold} ` : ''; // the hold is for the algorithm with no U turn before it
       this.$('label').textContent = `${c.name} · yellow on top, green in front · follow the arrows`;
       this.guide(g, this.moves());
       this.setStatus(g.stack.length ? 'That was a different turn: undo it, then carry on.'
