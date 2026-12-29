@@ -1,0 +1,68 @@
+// How a case is explained on screen: its picture with the telling stickers
+// marked, and the steps spot → hold → what happens → parts. Learn and the Help
+// card of Case training both draw it from here; the texts are in caseHelp.js.
+import { Cube, invertAlg, parseAlg } from './cube.js';
+import { caseSvg, llSvg } from './net.js';
+
+const stateOf = (c) => new Cube().apply(invertAlg(c.alg)).toString();
+
+/** The case as it is held: marked stickers, and which side faces you. */
+export function casePicture(c, h) {
+  if (!h.own) return caseSvg(stateOf(c), c.kind);
+  return `<figure class="held">${llSvg(stateOf(c), c.kind, h.mark)}<figcaption>This side faces you</figcaption></figure>`;
+}
+
+// The two tricks that come up everywhere keep one colour each across all cases.
+const TRICK_COLOUR = { sexy: 1, sledge: 4 }, OTHER_COLOURS = [0, 2, 3, 5];
+
+/** Which moves each part covers, and its colour (equal parts share one). */
+function layout(chunks) {
+  const seen = [];
+  let from = 0;
+  return chunks.map((ch) => {
+    if (!(ch.trick in TRICK_COLOUR) && !seen.includes(ch.moves)) seen.push(ch.moves);
+    const colour = TRICK_COLOUR[ch.trick] ?? OTHER_COLOURS[seen.indexOf(ch.moves) % OTHER_COLOURS.length];
+    const part = { ...ch, from, count: parseAlg(ch.moves).length, colour };
+    from += part.count;
+    return part;
+  });
+}
+
+/** The part that move number `at` (counted from 1) belongs to, as an index; -1 before the start. */
+export const partAt = (chunks, at) => layout(chunks).findIndex((p) => at > p.from && at <= p.from + p.count);
+
+/**
+ * The algorithm as coloured parts, each with its name underneath. `at` is how
+ * many moves have been made: the part being turned is lit, and so is its move.
+ */
+export function chunksHtml(chunks, at = 0) {
+  return layout(chunks).map((p) => {
+    const on = at > p.from && at <= p.from + p.count;
+    const moves = p.moves.split(' ').map((m, i) => {
+      const n = p.from + i + 1;
+      return `<span class="${n === at ? 'now' : n < at ? 'done' : ''}">${m}</span>`;
+    }).join(' ');
+    return `<div class="chunk k${p.colour} ${on ? 'on' : ''} ${p.trick ? 'trick' : ''}"><code>${moves}</code><small>${p.name}</small></div>`;
+  }).join('');
+}
+
+/** The moves in one line, each in the colour of its part. */
+export function movesByPart(chunks, at = 0) {
+  return layout(chunks).map((p) => p.moves.split(' ').map((m, i) =>
+    `<span class="k${p.colour} ${p.from + i + 1 === at ? 'on' : ''}">${m}</span>`).join(' ')).join(' ');
+}
+
+/** The explanation of a case, in the order it is used at the cube. `h` is its caseHelp. */
+export function sheetHtml(h, at = 0) {
+  const steps = [
+    ['Spot it', h.spot && `<p>${h.spot}</p>${h.twin ? `<p class="aside">${h.twin}</p>` : ''}`],
+    ['Hold it', `<p>${h.hold}</p>`],
+    ['What happens', h.story && `<p>${h.story}</p>`],
+    ['In parts', h.chunks && `<div class="chunks" data-chunks>${chunksHtml(h.chunks, at)}</div>`],
+  ].filter(([, body]) => body).map(([title, body], i) => `<li><i>${i + 1}</i><div><h4>${title}</h4>${body}</div></li>`).join('');
+  const extra = [
+    h.from ? `<p><b>Built from</b>${h.from}</p>` : '',
+    h.tip ? `<p><b>Tip</b>${h.tip}</p>` : '',
+  ].join('');
+  return `<ol class="sheet-steps">${steps}</ol>${extra ? `<div class="sheet-extra">${extra}</div>` : ''}`;
+}

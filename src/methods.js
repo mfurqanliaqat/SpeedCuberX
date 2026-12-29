@@ -4,6 +4,7 @@
 // `goal` is what an algorithm of that group finishes (see algCase.js), `kind`
 // is which picture shows its cases, and `level` says who the set is for:
 // 'beginner' sets are the short way in, 'full' sets are the whole step.
+// A group's `id`, where it has one, is what its help texts are keyed by.
 //
 // CFOP is the only method so far. Another one (Roux, ZZ, ...) is a new entry
 // here plus its algorithm file; the Learn and Training pages read this list.
@@ -43,8 +44,8 @@ export const METHODS = [
         train: 'oll',
         sets: [
           { id: 'oll-2look', title: '2-look OLL', short: '2-look · start here', level: 'beginner', kind: 'oll', groups: [
-            { title: 'Step 1: yellow cross', goal: 'oll-edges', algs: OLL_EDGES },
-            { title: 'Step 2: yellow face', goal: 'oll', algs: OLL_CORNERS },
+            { id: 'oll-2look-edges', title: 'Step 1: yellow cross', goal: 'oll-edges', algs: OLL_EDGES },
+            { id: 'oll-2look-corners', title: 'Step 2: yellow face', goal: 'oll', algs: OLL_CORNERS },
           ] },
           { id: 'oll-full', title: 'Full OLL', short: 'Full', level: 'full', kind: 'oll', goal: 'oll', groups: OLL_FULL },
         ],
@@ -58,8 +59,8 @@ export const METHODS = [
         train: 'pll',
         sets: [
           { id: 'pll-2look', title: '2-look PLL', short: '2-look · start here', level: 'beginner', kind: 'pll', groups: [
-            { title: 'Step 1: corners', goal: 'pll-corners', algs: PLL_CORNERS },
-            { title: 'Step 2: edges', goal: 'solved', algs: PLL_EDGES },
+            { id: 'pll-2look-corners', title: 'Step 1: corners', goal: 'pll-corners', algs: PLL_CORNERS },
+            { id: 'pll-2look-edges', title: 'Step 2: edges', goal: 'solved', algs: PLL_EDGES },
           ] },
           { id: 'pll-full', title: 'Full PLL', short: 'Full', level: 'full', kind: 'pll', goal: 'solved', groups: PLL_FULL },
         ],
@@ -69,7 +70,7 @@ export const METHODS = [
 ];
 
 /** Every case of a set, each with its group's (or the set's) goal, the set's kind, and the titles of its group and set. */
-export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal, group: g.title, set: set.title })));
+export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal, group: g.title, groupId: g.id, set: set.title })));
 
 export const method = (id) => METHODS.find((m) => m.id === id);
 export const allSets = (m = METHODS[0]) => m.steps.flatMap((s) => s.sets);

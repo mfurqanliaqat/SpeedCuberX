@@ -4,7 +4,7 @@ import Solver from '../src/vendor/cubejs.js';
 const { toKociembaFacelets } = createRequire(import.meta.url)('gan-web-bluetooth');
 import { Cube, SOLVED, SLOTS, invertAlg, parseAlg, formatMove } from '../src/cube.js';
 import { allSets, casesOf } from '../src/methods.js';
-import { caseHelp } from '../src/caseHelp.js';
+import { caseHelp, groupHelp, tricksIn, trickName } from '../src/caseHelp.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
@@ -272,11 +272,13 @@ test('recognise: finds the case on the cube and the turns that finish its step',
       }
     }
   });
-  // The other corner cycle (Ab) is the A perm from another side.
-  const aa = SECTIONS[2].algs[0].alg, ab = new Cube().apply(`z2 ${aa} z2`);
-  const other = recognise(ab.toString());
-  assert.ok(other.alg.id === 'pll-a' && !other.more, 'Ab is recognised as the A perm');
-  assert.ok(doneUpToU(run(ab, other.moves), 2), `Ab: ${other.moves} puts the corners in place`);
+  // Both corner cycles (the A perms) show headlights: one T perm from the right side does either.
+  const full = allSets().flatMap(casesOf);
+  for (const id of ['pll-a', 'pll-ab']) {
+    const cycle = new Cube().apply(`z2 ${full.find((c) => c.id === id).alg} z2`), found = recognise(cycle.toString());
+    assert.ok(found.alg.id === 'pll-t' && !found.more, `${id} is recognised as headlights`);
+    assert.ok(doneUpToU(run(cycle, found.moves), 2), `${id}: ${found.moves} puts the corners in place`);
+  }
   assert.equal(recognise(SOLVED).error, 'solved');
   assert.equal(recognise(new Cube().apply('R').toString()).error, 'f2l');
   assert.equal(recognise(new Cube().apply('D').toString()).error, 'turn'); // yellow layer turned
@@ -402,35 +404,233 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
   });
 }
 
-test('help card: every case has its texts, and the holding hints match the cube model', () => {
-  const all = allSets().flatMap(casesOf);
-  for (const c of all) {
-    const h = caseHelp(c);
-    assert.ok(h.spot && h.hold && h.when && h.turns > 0, `${c.id} has help`);
-  }
-  // Top face as seen from above (row 1 = back), then the top row of each side. 'U' is the top colour.
-  const look = (id) => {
-    const f = new Cube().apply(invertAlg(all.find((c) => c.id === id).alg)).toString();
+// ---- Explanations of the 2-look cases: every statement is checked on the cube model ----
+{
+  const sets = allSets(), all = sets.flatMap(casesOf);
+  const beginner = sets.filter((x) => x.level === 'beginner').flatMap(casesOf);
+  const by = (id) => beginner.find((c) => c.id === id);
+  const PATH = ['oll-line', 'oll-l', 'oll-dot', 'oll-sune', 'oll-antisune', 'oll-h', 'oll-pi', 'oll-headlights', 'oll-t', 'oll-bowtie',
+    'pll-y', 'pll-t', 'pll-ua', 'pll-ub', 'pll-h', 'pll-z'];
+  // The case as held: top face from above (row 1 = back), then the top row of each side as seen from outside.
+  // 'U' is yellow; a side letter is that side's colour. `turn` turns the top first.
+  const look = (id, turn = '') => {
+    const f = new Cube().apply(`${invertAlg(by(id).alg)} ${turn}`).toString();
     const side = (x) => f.slice('URFDLB'.indexOf(x) * 9, 'URFDLB'.indexOf(x) * 9 + 3);
-    return { top: f.slice(0, 9), F: side('F'), R: side('R'), B: side('B'), L: side('L') };
+    return { U: f.slice(0, 9), F: side('F'), R: side('R'), B: side('B'), L: side('L') };
   };
-  const up = (id, ...at) => at.every((i) => look(id).top[i] === 'U');
-  assert.ok(up('oll-line', 3, 5) && !up('oll-line', 1) && !up('oll-line', 7), 'line lies left to right');
-  assert.ok(up('oll-l', 5, 7) && !up('oll-l', 1) && !up('oll-l', 3), 'L at the front and right');
-  assert.ok(up('oll-sune', 6) && look('oll-sune').F[2] === 'U', 'Sune: corner front left, front right faces you');
-  assert.ok(up('oll-antisune', 2) && look('oll-antisune').F[0] === 'U', 'Antisune: corner back right, front left faces you');
-  assert.ok(look('oll-h').L[0] + look('oll-h').L[2] + look('oll-h').R[0] + look('oll-h').R[2] === 'UUUU', 'H: pairs left and right');
-  assert.ok(look('oll-pi').L[0] + look('oll-pi').L[2] === 'UU', 'Pi: pair on the left');
-  assert.ok(up('oll-headlights', 0, 2) && look('oll-headlights').F === 'UFU', 'Headlights: corners at the back, pair facing you');
-  assert.ok(up('oll-t', 2, 8) && look('oll-t').F[0] === 'U' && look('oll-t').B[2] === 'U', 'T: corners on the right');
-  assert.ok(up('oll-bowtie', 2, 6) && look('oll-bowtie').F[2] === 'U', 'Bowtie: front left and back right');
-  assert.ok(look('pll-a').B[0] === look('pll-a').B[2] && look('pll-a').F[0] !== look('pll-a').F[2], 'Aa: headlights at the back');
-  for (const x of 'FRBL') assert.notEqual(look('pll-y')[x][0], look('pll-y')[x][2], 'Y: no headlights');
-  assert.ok(look('pll-ua').B === 'BBB' && look('pll-ua').F[1] === 'R', 'Ua: bar at the back, front edge belongs right');
-  assert.ok(look('pll-ub').B === 'BBB' && look('pll-ub').F[1] === 'L', 'Ub: bar at the back, front edge belongs left');
-  assert.ok(look('pll-h').F[1] === 'B' && look('pll-h').R[1] === 'L', 'H: edges belong opposite');
-  assert.ok(look('pll-z').F[1] === 'R' && look('pll-z').R[1] === 'F', 'Z: front edge belongs right');
-});
+  const at = (id, mark, turn) => look(id, turn)[mark[0]][mark[1]]; // the sticker a mark like 'F2' points at
+  const up = (id, ...marks) => marks.every((m) => at(id, m) === 'U');
+  const same = (a, b) => new Cube().apply(a).toString() === new Cube().apply(b).toString();
+  const moves = (id) => by(id).alg.split(' ');
+  // Does the algorithm finish its step when the top is turned `auf` times away from the picture?
+  const worksFrom = (id, auf) => {
+    const c = by(id), end = new Cube(caseTarget(c.goal, c.alg, auf)).apply(`z2 ${c.alg} z2`);
+    return ['', 'U', 'U2', "U'"].some((u) => stepDone(end.clone().apply(`z2 ${u} z2`), c.goal));
+  };
+
+  test('help card: every case of every set has its texts', () => {
+    for (const c of all) {
+      const h = caseHelp(c);
+      assert.ok(h.spot && h.hold && h.when && h.turns > 0, `${c.id} has help`);
+    }
+  });
+
+  test('explanations: the 16 beginner cases, in learning order, each fully explained', () => {
+    assert.deepEqual(beginner.map((c) => c.id), PATH);
+    for (const c of beginner) {
+      const h = caseHelp(c);
+      assert.ok(h.own, `${c.id} has texts written for its algorithm`);
+      for (const k of ['spot', 'hold', 'story']) assert.ok(h[k].length > 10, `${c.id}: ${k}`);
+      assert.ok(h.mark.length && h.mark.every((m) => /^(U[0-8]|[FRBL][0-2])$/.test(m)), `${c.id}: marked stickers`);
+      for (const text of [h.spot, h.twin, h.hold, h.story, h.from, h.tip]) assert.ok(!/[—–;]/.test(text), `${c.id}: plain wording`);
+    }
+  });
+
+  test('explanations: the parts join back to exactly the algorithm, and every part has a name', () => {
+    for (const c of beginner) {
+      const h = caseHelp(c);
+      assert.equal(h.chunks.map((p) => p.moves).join(' '), c.alg, c.id);
+      assert.ok(h.chunks.length >= 2 && h.chunks.every((p) => p.name), `${c.id}: parts are named`);
+    }
+    // A set that solves the same case with another algorithm gets no hold or parts written for this one.
+    const other = all.find((c) => c.id === 'oll-h' && c.alg !== by('oll-h').alg), h = caseHelp(other);
+    assert.ok(!h.own && !h.chunks && !h.story && !h.mark && h.spot && h.hold, 'full OLL H keeps the spot text only');
+    for (const c of all) if (caseHelp(c).own) assert.equal(caseHelp(c).chunks.map((p) => p.moves).join(' '), c.alg, c.id);
+  });
+
+  test('explanations: finger tricks are found by their moves, two-layer variants too', () => {
+    assert.equal(trickName("R U R' U'"), 'Sexy move');
+    assert.equal(trickName("r U R' U'"), 'Wide sexy move');
+    assert.equal(trickName("r' F R F'"), 'Wide sledgehammer');
+    assert.equal(trickName("R U R' F'"), '');
+    assert.deepEqual(tricksIn("r U R' U' r' F R F'").map((t) => [t.id, !!t.wide]), [['sexy', true], ['sledge', true]]);
+    assert.deepEqual(tricksIn("F R U R' U' F'").map((t) => [t.id, !!t.wide]), [['sexy', false]]);
+    assert.deepEqual(tricksIn("f R U R' U' f'").map((t) => [t.id, !!t.wide]), [['sexy', false]]);
+    assert.deepEqual(tricksIn("R U R' U R U2 R'"), [], 'an algorithm is not a trick inside itself');
+    const named = (id) => caseHelp(by(id)).chunks.filter((p) => p.trick).map((p) => p.name);
+    assert.deepEqual(named('oll-h'), ['Sexy move', 'Sexy move', 'Sexy move']);
+    assert.deepEqual(named('oll-t'), ['Wide sexy move', 'Wide sledgehammer']);
+    assert.deepEqual(named('pll-y'), ['Sexy move', 'Sledgehammer']);
+  });
+
+  test('explanations: marked stickers are the ones the texts talk about', () => {
+    for (const c of beginner.filter((x) => x.kind === 'oll')) {
+      for (const m of caseHelp(c).mark) assert.equal(at(c.id, m), 'U', `${c.id}: ${m} is yellow`);
+    }
+    const mark = (id) => caseHelp(by(id)).mark.map((m) => at(id, m)).join('');
+    assert.equal(mark('pll-t'), 'LL', 'T perm: the headlights');
+    assert.equal(mark('pll-ua'), 'BBBR', 'Ua: the done side and the front edge');
+    assert.equal(mark('pll-ub'), 'BBBL', 'Ub: the done side and the front edge');
+    assert.equal(mark('pll-h'), 'BLFR', 'H: the four edges');
+    assert.equal(mark('pll-z'), 'RFLB', 'Z: the four edges');
+    assert.equal(caseHelp(by('pll-y')).mark.length, 8, 'Diagonal: every corner sticker on the sides');
+  });
+
+  test('explanations: every "hold it like this" is true for the algorithm as stored', () => {
+    // Yellow cross step: where the yellow edges are.
+    assert.ok(up('oll-line', 'U3', 'U5') && !up('oll-line', 'U1') && !up('oll-line', 'U7'), 'Line: flat, from left to right');
+    assert.ok(up('oll-l', 'U5', 'U7') && !up('oll-l', 'U1') && !up('oll-l', 'U3'), 'L: edges at the front and on the right');
+    assert.ok(!up('oll-dot', 'U1') && !up('oll-dot', 'U3') && !up('oll-dot', 'U5') && !up('oll-dot', 'U7'), 'Dot: no yellow edge');
+    // Yellow face step: which corners are yellow on top, and where the others show their yellow.
+    const corners = (id) => [0, 2, 6, 8].filter((i) => look(id).U[i] === 'U').join('');
+    assert.ok(corners('oll-sune') === '6' && up('oll-sune', 'F2'), 'Sune: corner front left, front right faces you');
+    assert.ok(corners('oll-antisune') === '2' && up('oll-antisune', 'F0'), 'Antisune: corner back right, front left faces you');
+    assert.ok(corners('oll-h') === '' && up('oll-h', 'F0', 'F2', 'B0', 'B2'), 'H: pairs at the front and the back');
+    assert.ok(corners('oll-pi') === '' && up('oll-pi', 'L0', 'L2', 'F2', 'B0'), 'Pi: pair on the left, right corners face front and back');
+    assert.ok(corners('oll-headlights') === '02' && up('oll-headlights', 'F0', 'F2'), 'Headlights: corners at the back, pair facing you');
+    assert.ok(corners('oll-t') === '28' && up('oll-t', 'F0', 'B2'), 'T: corners on the right, left ones face front and back');
+    assert.ok(corners('oll-bowtie') === '26' && up('oll-bowtie', 'F2'), 'Bowtie: front left and back right, front right faces you');
+    // Corner step: sides whose two corners match.
+    const lights = (id) => [...'FRBL'].filter((x) => look(id)[x][0] === look(id)[x][2]).join('');
+    assert.equal(lights('pll-y'), '', 'Diagonal: no headlights');
+    assert.equal(lights('pll-t'), 'L', 'T perm: headlights on the left, nowhere else');
+    // Edge step: the done side, and where the edges belong.
+    assert.ok(look('pll-ua').B === 'BBB' && look('pll-ua').F[1] === 'R', 'Ua: done side at the back, front edge has the right colour');
+    assert.ok(look('pll-ub').B === 'BBB' && look('pll-ub').F[1] === 'L', 'Ub: done side at the back, front edge has the left colour');
+    assert.ok(look('pll-z').F[1] === 'R', 'Z: front edge has the right colour');
+    // Which holds work: "any way round" means all four, a named hold means the picture and nothing the text rules out.
+    const holds = (id) => [0, 1, 2, 3].filter((auf) => worksFrom(id, auf)).join('');
+    for (const id of ['oll-dot', 'pll-y', 'pll-h']) {
+      assert.ok(/^Any way round/.test(caseHelp(by(id)).hold), id);
+      assert.equal(holds(id), '0123', `${id}: every hold works`);
+    }
+    for (const id of PATH) assert.ok(worksFrom(id, 0), `${id}: works as held in the picture`);
+    assert.equal(holds('oll-line'), '02', 'Line: flat either way, never front to back');
+    assert.equal(holds('oll-l'), '0', 'L: one hold only');
+    assert.equal(holds('oll-h'), '02', 'H: pairs front and back, never left and right');
+    assert.equal(holds('pll-t'), '0', 'T perm: headlights on the left only');
+    assert.equal(holds('pll-z'), '02', 'Z: front edge matching the right or (turned round) the same again');
+  });
+
+  test('explanations: telling look-alikes apart', () => {
+    // Antisune turned so its yellow corner is at the front left: the front-right corner shows yellow to the right.
+    assert.ok(at('oll-antisune', 'U6', 'U2') === 'U' && at('oll-antisune', 'R0', 'U2') === 'U' && at('oll-antisune', 'F2', 'U2') !== 'U');
+    // Sune turned so its yellow corner is at the back right: the front-left corner shows yellow to the left.
+    assert.ok(at('oll-sune', 'U2', 'U2') === 'U' && at('oll-sune', 'L2', 'U2') === 'U' && at('oll-sune', 'F0', 'U2') !== 'U');
+    // Sides showing a pair of yellow: H two (opposite), Pi one, Headlights one, T none.
+    const pairs = (id) => [...'FRBL'].filter((x) => look(id)[x][0] === 'U' && look(id)[x][2] === 'U').join('');
+    assert.equal(pairs('oll-h'), 'FB');
+    assert.equal(pairs('oll-pi'), 'L');
+    assert.equal(pairs('oll-headlights'), 'F');
+    assert.equal(pairs('oll-t'), '');
+    // Edge step: Ua and Ub have one done side, H and Z none. H edges match the opposite side, Z a side next to them.
+    const doneSides = (id) => [...'FRBL'].filter((x) => look(id)[x] === x.repeat(3)).join('');
+    assert.deepEqual(['pll-ua', 'pll-ub', 'pll-h', 'pll-z'].map(doneSides), ['B', 'B', '', '']);
+    assert.equal([...'FRBL'].map((x) => look('pll-h')[x][1]).join(''), 'BLFR');
+    assert.equal([...'FRBL'].map((x) => look('pll-z')[x][1]).join(''), 'RFLB');
+  });
+
+  test('explanations: what the stories say the pieces do', () => {
+    // Sune: R U R' parks the front-right pair on top at the front left; before the last turn it is back over its slot.
+    const pieces = (alg, ...slots) => { const f = new Cube().apply(alg).toString(); return slots.map((i) => f[i]).sort().join(''); };
+    const U = 0, R = 9, F = 18, L = 36;
+    assert.equal(pieces("R U R'", U + 6, F + 0, L + 2), 'DFR', 'corner of the pair at the top front left');
+    assert.equal(pieces("R U R'", U + 7, F + 1), 'FR', 'edge of the pair at the top front');
+    assert.equal(pieces("R U R' U R U2", U + 8, F + 2, R + 0), 'DFR', 'corner back over the slot');
+    assert.equal(pieces("R U R' U R U2", U + 5, R + 1), 'FR', 'edge back over the slot');
+    // Ua: front to right, right to left, left to front. Ub: front to left, left to right, right to front.
+    assert.equal(['F', 'R', 'L'].map((x) => look('pll-ua')[x][1]).join(''), 'RLF');
+    assert.equal(['F', 'L', 'R'].map((x) => look('pll-ub')[x][1]).join(''), 'LRF');
+    assert.equal(moves('pll-ua').filter((m) => m[0] === 'U').slice(0, 4).join(' '), "U' U U U'", 'Ua: the top goes right, left, left, right');
+    assert.deepEqual(moves('pll-ua').filter((m, i) => i % 2 === 0).slice(0, 4), ['R', 'R', 'R', 'R'], 'Ua: the right side goes up four times');
+    // H: front and back swap, left and right swap. Z: front with right, back with left.
+    assert.ok(look('pll-h').F[1] === 'B' && look('pll-h').B[1] === 'F' && look('pll-h').L[1] === 'R' && look('pll-h').R[1] === 'L');
+    assert.ok(look('pll-z').F[1] === 'R' && look('pll-z').R[1] === 'F' && look('pll-z').B[1] === 'L' && look('pll-z').L[1] === 'B');
+    // Diagonal: the corners at the front right and back left swap. T perm: the two corners on the right swap.
+    const y = look('pll-y'), t = look('pll-t');
+    assert.ok(y.F[2] + y.R[0] === 'BL' && y.B[2] + y.L[0] === 'FR', 'Diagonal swaps front right with back left');
+    assert.ok(t.F[2] + t.R[0] === 'RB' && t.B[0] + t.R[2] === 'RF' && t.F[0] + t.L[2] === 'FL' && t.B[2] + t.L[0] === 'BL', 'T perm swaps the right corners only');
+    // Pi: three half turns of the right side with a top turn to the right between them, and it reads the same backwards.
+    assert.deepEqual(moves('oll-pi').slice(2, 7), ['R2', "U'", 'R2', "U'", 'R2']);
+    assert.deepEqual(moves('oll-pi').slice().reverse(), moves('oll-pi'));
+  });
+
+  test('explanations: what each case is built from', () => {
+    const line = by('oll-line').alg, sexy = "R U R' U'", sledge = "R' F R F'";
+    assert.equal(line, `F ${sexy} F'`);
+    assert.equal(by('oll-l').alg, line.replace(/F/g, 'f'), 'L: the Line with two-layer front turns');
+    assert.equal(by('oll-dot').alg, `${line} ${by('oll-l').alg}`, 'Dot: Line, then L');
+    assert.ok(same(invertAlg(by('oll-dot').alg) + ' ' + line, invertAlg(by('oll-l').alg)), 'Dot: after the Line the L sits as the L is held');
+    assert.equal(by('oll-h').alg, `F ${sexy} ${sexy} ${sexy} F'`, 'H: the Line with the sexy move three times');
+    assert.ok(same(`${by('oll-sune').alg} ${by('oll-antisune').alg}`, ''), 'Antisune: Sune backwards');
+    assert.deepEqual(moves('oll-antisune').slice().reverse().map((m) => formatMove({ ...parseAlg(m)[0], amount: 4 - parseAlg(m)[0].amount })), moves('oll-sune'));
+    assert.equal(by('oll-t').alg, `${sexy.replace('R', 'r')} ${sledge.replace('R', 'r')}`, 'T: sexy move and sledgehammer with a two-layer start');
+    assert.deepEqual(moves('oll-bowtie'), [moves('oll-t').at(-1), ...moves('oll-t').slice(0, -1)], 'Bowtie: T with its last turn first');
+    // The Diagonal's halves; the T perm is the same two in the other order, with F' F gone and R R joined.
+    const first = "F R U' R' U' R U R' F'", second = `${sexy} ${sledge}`;
+    assert.equal(by('pll-y').alg, `${first} ${second}`);
+    assert.equal(by('pll-t').alg, `${second} ${first}`.replace("F' F ", '').replace('R R ', 'R2 '));
+    assert.ok(same(by('pll-t').alg, `${second} ${first}`));
+    assert.ok(same(`${by('pll-ua').alg} ${by('pll-ub').alg}`, ''), 'Ub: Ua backwards');
+    assert.deepEqual(moves('pll-ub').slice().reverse().map((m) => formatMove({ ...parseAlg(m)[0], amount: 4 - parseAlg(m)[0].amount })), moves('pll-ua'));
+    // Whatever a case is built from comes earlier on the path.
+    const before = (a, b) => PATH.indexOf(a) < PATH.indexOf(b);
+    for (const [a, b] of [['oll-line', 'oll-l'], ['oll-l', 'oll-dot'], ['oll-line', 'oll-h'], ['oll-sune', 'oll-antisune'], ['oll-t', 'oll-bowtie'], ['pll-y', 'pll-t'], ['pll-ua', 'pll-ub']]) {
+      assert.ok(before(a, b) && caseHelp(by(b)).from, `${b} comes after ${a} and says what it is built from`);
+    }
+  });
+
+  test('explanations: each group says how to tell its cases apart', () => {
+    const groups = sets.filter((x) => x.level === 'beginner').flatMap((x) => x.groups);
+    assert.deepEqual(groups.map((g) => g.id), ['oll-2look-edges', 'oll-2look-corners', 'pll-2look-corners', 'pll-2look-edges']);
+    for (const g of groups) assert.ok(groupHelp(g).tell, `${g.id} has its one line`);
+    // Yellow-face cases are sorted by the number of yellow corners on top.
+    const corners = groups[1], subs = groupHelp(corners).subs, count = { none: 0, one: 1, two: 2 };
+    for (const a of corners.algs) {
+      assert.ok(subs[a.sub]?.title && subs[a.sub].tell, `${a.id}: its heading has texts`);
+      assert.equal([0, 2, 6, 8].filter((i) => look(a.id).U[i] === 'U').length, count[a.sub], `${a.id}: yellow corners on top`);
+    }
+    assert.deepEqual(Object.keys(subs).sort(), [...new Set(corners.algs.map((a) => a.sub))].sort());
+  });
+
+  test('alternatives: every stored second algorithm does the same job', () => {
+    const fullById = new Map(sets.filter((x) => x.level === 'full').flatMap(casesOf).map((c) => [c.id, c]));
+    const U4 = ['', 'U', 'U2', "U'"];
+    const withAlts = beginner.filter((c) => c.alts);
+    assert.deepEqual(withAlts.map((c) => [c.id, c.alts.map((x) => x.label).join()]), [['oll-antisune', 'Left-hand mirror'], ['oll-h', 'Faster'], ['pll-t', 'Faster']]);
+    for (const c of withAlts) for (const alt of c.alts) {
+      assert.ok(alt.alg !== c.alg && alt.label, c.id);
+      // From the case as the main algorithm leaves it open (later steps scrambled), the alternative finishes the same step from some side.
+      for (let n = 0; n < 12; n++) {
+        const start = new Cube(caseTarget(c.goal, c.alg, n % 4));
+        const ends = U4.map((pre) => start.clone().apply(`z2 ${pre} ${alt.alg} z2`));
+        assert.ok(ends.some((end) => U4.some((u) => stepDone(end.clone().apply(`z2 ${u} z2`), c.goal))), `${c.id}: ${alt.label} reaches the goal`);
+        assert.ok(ends.every((end) => end.phases('U').f2l), `${c.id}: ${alt.label} keeps the first two layers`);
+      }
+      if (c.kind === 'oll') { // the very same case: same yellow pattern, up to a turn of the top
+        const pattern = (alg) => U4.map((u) => { const f = new Cube().apply(`${invertAlg(alg)} ${u}`).toString(); return [...f].map((x) => +(x === 'U')).join(''); }).sort()[0];
+        assert.equal(pattern(alt.alg), pattern(c.alg), `${c.id}: ${alt.label} is the same case`);
+        assert.ok(!alt.id, `${c.id}: same case, same id`);
+      } else { // another case that finishes the same step: it must be the full set's case of that id, move for move
+        assert.equal(fullById.get(alt.id)?.alg, alt.alg, `${c.id}: ${alt.label} is the full set's ${alt.id}`);
+      }
+    }
+    // The old headlights id still names the A perm, so marks and times kept under it stay true.
+    assert.equal(fullById.get('pll-a').name, 'Aa perm');
+    assert.ok(!beginner.some((c) => c.id === 'pll-a'));
+    assert.equal(by('pll-t').alg, fullById.get('pll-t').alg);
+  });
+}
 
 test('spoken moves: plain, prime and double turns', () => {
   // Small letters: the Mac reads a lone capital as "capital R".

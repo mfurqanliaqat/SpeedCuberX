@@ -5,6 +5,8 @@ import { CubeView } from './view3d.js';
 import { Cube, parseAlg, formatMove, invertAlg } from './cube.js';
 import { LL_SCHEME, caseSvg } from './net.js';
 import { METHODS, casesOf } from './methods.js';
+import { caseHelp, groupHelp } from './caseHelp.js';
+import { casePicture, sheetHtml, chunksHtml, movesByPart, partAt } from './caseSheet.js';
 import { learned, settings } from './store.js';
 import { game } from './game.js';
 
@@ -32,6 +34,7 @@ export class LearnTab {
             <button class="btn small" id="demo-reset" disabled>Reset</button>
           </div>
           <code id="demo-alg" class="muted">Pick a case to watch it.</code>
+          <div id="demo-part" class="demo-part"></div>
           <button class="btn primary" id="demo-practise" disabled>Try it on my cube</button>
         </div>
       </div>`;
@@ -45,8 +48,14 @@ export class LearnTab {
       if (chapter) { this.stepId = chapter.dataset.step; this.save(); this.render(); }
       else if (set) { this.setOf[this.stepId] = set.dataset.set; this.save(); this.render(); }
       else if (e.target.closest('[data-train]')) train(this.step().train);
+      else if (e.target.closest('[data-watch]')) this.play();
       else if (card && e.target.closest('[data-learned]')) { learned.toggle(card.dataset.alg); this.render(); game.check(); }
-      else if (card) { this.pick(casesOf(this.set()).find((a) => a.id === card.dataset.alg)); this.render(); this.play(); }
+      else if (card) {
+        this.pick(casesOf(this.set()).find((a) => a.id === card.dataset.alg));
+        this.render();
+        this.$('sheet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        this.play();
+      }
     });
   }
 
@@ -65,8 +74,22 @@ export class LearnTab {
       }).join('')}
       </div>`;
 
+    const card = (a) => `
+          <div class="card alg ${done.has(a.id) ? 'learned' : ''} ${this.current?.id === a.id ? 'on' : ''}" data-alg="${a.id}" role="button" tabindex="0">
+            ${caseSvg(caseOf(a.alg), set.kind)}
+            <div class="alg-text">
+              <b>${a.name}</b>
+              <code>${a.alg}</code>
+            </div>
+            <button type="button" class="tick" data-learned aria-pressed="${done.has(a.id)}" title="${done.has(a.id) ? 'Learned' : 'Mark as learned'}" aria-label="${done.has(a.id) ? 'Learned' : 'Mark as learned'}">✓</button>
+          </div>`;
+    const grid = (algs) => `<div class="alg-grid">${algs.map(card).join('')}</div>`;
     const groups = set ? set.groups.map((g) => {
-      const n = g.algs.filter((a) => done.has(a.id)).length;
+      const n = g.algs.filter((a) => done.has(a.id)).length, help = groupHelp(g);
+      // Cases sorted under small headings where the group's help has them (yellow corners on top: one, none, two).
+      const subs = help.subs ? [...new Set(g.algs.map((a) => a.sub))] : [];
+      // The picked case is explained right under the row of cards it sits in.
+      const here = (algs) => (this.current?.set === set.title && algs.some((a) => a.id === this.current.id) ? this.sheet() : '');
       return `
       <div class="alg-section">
         <div class="alg-head">
@@ -74,17 +97,10 @@ export class LearnTab {
           <div class="xp-bar small"><i style="width:${(n / g.algs.length) * 100}%"></i></div>
           <span>${n} / ${g.algs.length}</span>
         </div>
-        <div class="alg-grid">${g.algs.map((a) => `
-          <div class="card alg ${done.has(a.id) ? 'learned' : ''} ${this.current?.id === a.id ? 'on' : ''}" data-alg="${a.id}" role="button" tabindex="0">
-            ${caseSvg(caseOf(a.alg), set.kind)}
-            <div class="alg-text">
-              <b>${a.name}</b>
-              <code>${a.alg}</code>
-              ${a.note ? `<span class="note">${a.note}</span>` : ''}
-            </div>
-            <button type="button" class="tick" data-learned aria-pressed="${done.has(a.id)}" title="${done.has(a.id) ? 'Learned' : 'Mark as learned'}" aria-label="${done.has(a.id) ? 'Learned' : 'Mark as learned'}">✓</button>
-          </div>`).join('')}
-        </div>
+        ${help.tell ? `<p class="tell"><b>Which one is it?</b> ${help.tell}</p>` : ''}
+        ${subs.length ? subs.map((id) => { const algs = g.algs.filter((a) => a.sub === id); return `
+        <div class="sub-head"><b>${help.subs[id].title}</b><span>${help.subs[id].tell}</span></div>
+        ${grid(algs)}${here(algs)}`; }).join('') : `${grid(g.algs)}${here(g.algs)}`}
       </div>`;
     }).join('') : '';
 
@@ -100,9 +116,24 @@ export class LearnTab {
       ${groups}`;
   }
 
+  /** The picked case explained: picture as held, then spot, hold, what happens, parts. Only for cases that have their own texts. */
+  sheet() {
+    const c = this.current, h = this.help;
+    if (!h.own) return '';
+    return `
+        <div class="card sheet" id="sheet">
+          <div class="sheet-pic">${casePicture(c, h)}</div>
+          <div class="sheet-body">
+            <div class="sheet-head"><h3>${c.name}</h3><button type="button" class="btn small" data-watch>Watch it</button></div>
+            ${sheetHtml(h, this.at)}
+          </div>
+        </div>`;
+  }
+
   pick(a) {
     clearTimeout(this.timer);
     this.current = a;
+    this.help = caseHelp(a);
     this.at = 0;
     this.moves = parseAlg(a.alg);
     this.model = new Cube(caseOf(a.alg));
@@ -112,9 +143,20 @@ export class LearnTab {
     this.renderAlg();
   }
 
+  /** The algorithm under the 3D cube and in the case sheet: the move being turned is lit, and the part it belongs to. */
   renderAlg() {
-    this.$('demo-alg').className = '';
-    this.$('demo-alg').innerHTML = this.moves.map((m, i) => `<span class="${i === this.at - 1 ? 'on' : ''}">${formatMove(m)}</span>`).join(' ');
+    const chunks = this.help.chunks, alg = this.$('demo-alg'), part = this.$('demo-part');
+    alg.className = '';
+    if (!chunks) {
+      alg.innerHTML = this.moves.map((m, i) => `<span class="${i === this.at - 1 ? 'on' : ''}">${formatMove(m)}</span>`).join(' ');
+      part.textContent = '';
+      return;
+    }
+    const i = partAt(chunks, this.at);
+    alg.innerHTML = movesByPart(chunks, this.at);
+    part.textContent = i < 0 ? `${chunks.length} parts` : [`Part ${i + 1} of ${chunks.length}`, chunks[i].name].filter(Boolean).join(' · ');
+    const inSheet = this.el.querySelector('[data-chunks]');
+    if (inSheet) inSheet.innerHTML = chunksHtml(chunks, this.at);
   }
 
   play() {
