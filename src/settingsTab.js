@@ -40,6 +40,7 @@ export class SettingsTab {
     this.form.addEventListener('change', (e) => {
       if (e.target.type === 'checkbox') this.set({ [e.target.name]: e.target.checked });
       else if (e.target.name === 'theme') this.set({ theme: e.target.value });
+      else if (e.target.name === 'dailyMinutes') this.set({ dailyMinutes: Number(e.target.value) });
       this.render();
     });
     el.addEventListener('click', (e) => {
@@ -63,5 +64,6 @@ export class SettingsTab {
     $('front-swatches').innerHTML = SIDES.map((f) => swatch('front', f, f === s.holdFront, !fronts.includes(f))).join('');
     $('hold-preview').innerHTML = previewSvg(s.holdTop, s.holdFront);
     this.form.theme.value = s.theme;
+    this.form.dailyMinutes.value = s.dailyMinutes;
   }
 }

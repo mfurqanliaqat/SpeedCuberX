@@ -17,7 +17,8 @@
 //           trick needs no name, it is found by its moves.
 //   from    the case or trick it is built from
 //   tip     one finger tip
-// hold, mark, story, chunks, from and tip belong to one algorithm: they are
+//   after   what to expect once the algorithm is done
+// hold, mark, story, chunks, from, tip and after belong to one algorithm: they are
 // used only when the chunks join up to the algorithm of the case at hand, so a
 // set that solves the same case another way never gets a wrong hold. Every
 // hold and mark is checked against the cube model in test/cube.test.js.
@@ -30,6 +31,7 @@ const CASES = {
     hold: 'Hold the line flat, from left to right.',
     story: 'Turn the front face to open the layer. Do the sexy move: right side up, top to the left, right side down, top to the right. Turn the front face back.',
     chunks: [['F', 'Open the front'], ["R U R' U'"], ["F'", 'Close the front']],
+    after: 'After it the corners look different from before. That is normal: look at them again, then pick the corner case.',
   },
   'oll-l': {
     spot: 'Two yellow edges next to each other, making an L with the yellow centre.',
@@ -39,6 +41,7 @@ const CASES = {
     chunks: [['f', 'Front, two layers'], ["R U R' U'"], ["f'", 'Two layers back']],
     from: 'The Line, with the front turn taking two layers.',
     tip: 'A small letter means two layers. For the small f, grip the front face and the layer behind it together.',
+    after: 'After it the corners look different from before. That is normal: look at them again, then pick the corner case.',
   },
   'oll-dot': {
     spot: 'Only the yellow centre. No yellow edge on top.',
@@ -303,7 +306,7 @@ export const groupHelp = (g) => GROUPS[g.id] ?? GROUPS[g.title] ?? {};
 
 /**
  * Help for one case (as casesOf gives it: with kind, goal and group).
- * `story`, `chunks` ([{ moves, name, trick }], trick being the id of the finger trick a part is), `from`, `tip` and `mark` are
+ * `story`, `chunks` ([{ moves, name, trick }], trick being the id of the finger trick a part is), `from`, `tip`, `after` and `mark` are
  * there only for a case that has its own texts written for this algorithm;
  * `own` says so.
  * @returns {{spot: string, hold: string, when: string, tips: string[], tricks: object[], turns: number, own: boolean}}
@@ -322,5 +325,5 @@ export function caseHelp(c) {
   };
   if (!fits) return help;
   const chunks = own.chunks.map(([moves, name]) => ({ moves, name: name ?? trickName(moves), trick: name ? '' : trickOf(moves)?.id ?? '' }));
-  return { ...help, mark: own.mark, story: own.story, chunks, from: own.from ?? '', tip: own.tip ?? '' };
+  return { ...help, mark: own.mark, story: own.story, chunks, from: own.from ?? '', tip: own.tip ?? '', after: own.after ?? '' };
 }

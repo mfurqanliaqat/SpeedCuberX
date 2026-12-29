@@ -7,11 +7,16 @@ import { LL_SCHEME, caseSvg } from './net.js';
 import { METHODS, casesOf } from './methods.js';
 import { caseHelp, groupHelp } from './caseHelp.js';
 import { casePicture, sheetHtml, chunksHtml, movesByPart, partAt } from './caseSheet.js';
-import { learned, ladder, settings } from './store.js';
+import { learned, ladder, review, daily as lastDay, settings } from './store.js';
 import { game } from './game.js';
 import { AlgPlayer } from './algPlayer.js';
 import { LadderView, pipsHtml } from './ladderView.js';
 import { STAGES, CLEAN_RUNS } from './ladder.js';
+import { PATH, pathState } from './path.js';
+import { planDay } from './daily.js';
+import { DailyView, rungWords } from './dailyView.js';
+import { QuizView } from './quizView.js';
+import { dayOf, addDays } from './due.js';
 
 const caseOf = (alg) => new Cube().apply(invertAlg(alg)).toString();
 
@@ -28,6 +33,7 @@ export class LearnTab {
       <div class="learn-layout">
         <div class="learn-main">
           <div class="page-head"><h1>Learn ${this.method.name}</h1><p>A guide through the method, one step at a time. Take them in order.</p></div>
+          <div class="card today" id="today"></div>
           <div class="path card" id="chapters"></div>
           <div id="chapter"></div>
         </div>
@@ -44,7 +50,9 @@ export class LearnTab {
           <button class="btn primary" id="demo-practise" disabled>Try it on my cube</button>
         </div>
       </div>
-      <div class="learn-practice" id="practice" hidden></div>`;
+      <div class="learn-practice" id="practice" hidden></div>
+      <div class="learn-practice" id="daily" hidden></div>
+      <div class="learn-quiz" id="quiz" hidden></div>`;
     this.$ = (id) => el.querySelector('#' + id);
     this.view = new CubeView(this.$('demo-stage'), { scheme: LL_SCHEME, speed: 260 });
     this.player = new AlgPlayer(this.view, { onChange: () => this.renderAlg(), onEnd: () => this.watched() });
@@ -58,7 +66,10 @@ export class LearnTab {
     };
     el.addEventListener('click', (e) => {
       const chapter = e.target.closest('[data-step]'), set = e.target.closest('[data-set]'), card = e.target.closest('[data-alg]');
-      if (chapter) { this.stepId = chapter.dataset.step; this.save(); this.render(); }
+      const tile = e.target.closest('[data-path]'), day = e.target.closest('[data-day]');
+      if (tile) this.jump(tile.dataset.path);
+      else if (day) { this.player.pause(); day.dataset.day === 'quiz' ? this.openQuiz() : this.openDaily(day.dataset.day); }
+      else if (chapter) { this.stepId = chapter.dataset.step; this.save(); this.render(); }
       else if (set) { this.setOf[this.stepId] = set.dataset.set; this.save(); this.render(); }
       else if (e.target.closest('[data-train]')) train(this.step().train);
       else if (e.target.closest('[data-watch]')) this.play();
@@ -80,30 +91,102 @@ export class LearnTab {
 
   // ---- The practice ladder: takes the page over while a case is practised on the cube ----
 
-  get practising() { return !this.$('practice').hidden; }
+  // The ladder, the daily session and the quiz each take the page over while they are open: `over` is the one that has it.
+  get practising() { return !!this.over; }
 
-  openLadder() {
-    this.ladderView ??= new LadderView(this.$('practice'), {
-      ...this.cube, back: () => this.closeLadder(), time: (c) => this.cube.time(c.id, this.set().id),
-    });
+  takeOver(id, view) {
+    this.over = view;
     this.el.querySelector('.learn-layout').hidden = true;
-    this.$('practice').hidden = false;
-    this.ladderView.open(this.current);
-    this.ladderView.show();
+    for (const box of ['practice', 'daily', 'quiz']) this.$(box).hidden = box !== id;
   }
 
-  closeLadder() {
-    this.ladderView.hide();
-    this.$('practice').hidden = true;
+  close() {
+    this.over.hide();
+    this.over = null;
+    for (const box of ['practice', 'daily', 'quiz']) this.$(box).hidden = true;
     this.el.querySelector('.learn-layout').hidden = false;
     this.render();
   }
 
+  openLadder() {
+    this.ladderView ??= new LadderView(this.$('practice'), {
+      ...this.cube, back: () => this.close(), time: (c) => this.cube.time(c.id, this.set().id),
+    });
+    this.takeOver('practice', this.ladderView);
+    this.ladderView.open(this.current);
+    this.ladderView.show();
+  }
+
+  /** The daily session. `how`: 'all', 'review' (without the new case) or 'free' (free practice). */
+  openDaily(how) {
+    const plan = this.plan();
+    this.dailyView ??= new DailyView(this.$('daily'), { ...this.cube, back: () => this.close() });
+    this.takeOver('daily', this.dailyView);
+    this.dailyView.start({
+      fresh: how === 'all' ? plan.fresh : null, due: how === 'free' ? plan.hands : plan.due,
+      free: how === 'free', minutes: settings.get().dailyMinutes,
+    });
+    this.dailyView.show();
+  }
+
+  openQuiz() {
+    this.quizView ??= new QuizView(this.$('quiz'), { back: () => this.close(), open: (id) => { this.close(); this.jump(id); } });
+    this.takeOver('quiz', this.quizView);
+    this.quizView.start();
+  }
+
+  plan(today = dayOf()) { return planDay({ path: PATH, rungs: ladder.all(), reviews: review.all(), today }); }
+
+  /** Open a case of the path where it is explained. Nothing on the path is locked. */
+  jump(id) {
+    const step = this.method.steps.find((s) => s.sets.some((x) => x.level === 'beginner' && casesOf(x).some((a) => a.id === id)));
+    const set = step.sets.find((x) => x.level === 'beginner');
+    this.stepId = step.id;
+    this.setOf[step.id] = set.id;
+    this.save();
+    this.pick(casesOf(set).find((a) => a.id === id));
+    this.render();
+    this.$('sheet')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   // The live cube, as main.js hands it to every view that follows turns.
-  onMove(e) { if (this.practising) this.ladderView.onMove(e); }
-  resync() { if (this.practising) this.ladderView.resync(); }
-  show() { if (this.practising) this.ladderView.show(); }
-  hide() { this.player.pause(); this.ladderView?.hide(); }
+  onMove(e) { this.over?.onMove(e); }
+  resync() { this.over?.resync(); }
+  show() { this.over?.show(); }
+  hide() { this.player.pause(); this.over?.hide(); }
+
+  /** Where Learn opens: the path of the 16 beginner cases, and what today holds. */
+  todayHtml() {
+    const rungs = ladder.all(), path = pathState(rungs), plan = this.plan(), minutes = settings.get().dailyMinutes;
+    const done = lastDay.get().day === dayOf(), fresh = plan.fresh, n = plan.due.length;
+    const names = (cases) => cases.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const tile = ({ c, state }) => `
+      <button type="button" data-path="${c.id}" class="${state}" title="${c.name}${{ hands: ': in the hands', next: ': next on your path', started: ': started', ahead: '' }[state]}">
+        ${caseSvg(caseOf(c.alg), c.kind)}<b>${c.name.replace(/ \(.*/, '')}</b>${state === 'next' ? '<em>Next</em>' : state === 'hands' ? '<em>✓</em>' : ''}</button>`;
+    const row = (kind, title) => `<div class="trail"><span>${title}</span><div>${path.cases.filter((x) => x.c.kind === kind).map(tile).join('')}</div></div>`;
+    const tomorrow = this.plan(addDays(dayOf(), 1)).due;
+    const begun = fresh && rungs[fresh.id]?.done?.length;
+    const say = done ? `Done for today. ${tomorrow.length ? `Tomorrow: ${names(tomorrow)} ${tomorrow.length === 1 ? 'comes' : 'come'} back.` : 'Nothing comes back tomorrow.'}`
+      : fresh && n ? `Today: ${begun ? `carry on with ${fresh.name}` : `a new case, ${fresh.name}`}, then ${n === 1 ? 'one case you know' : `${n} cases you know`}.`
+        : fresh ? `Today: ${begun ? `carry on with ${fresh.name} (${rungWords(rungs[fresh.id])})` : `a new case, ${fresh.name}`}. Nothing else is due.`
+          : n ? `Today: ${n === 1 ? 'one case is' : `${n} cases are`} due. There is no new case, all ${path.total} are in your hands.`
+            : 'Nothing is due today, and there is no new case. Free practice is open if you feel like turning.';
+    const can = fresh || n;
+    const btns = [
+      can && !done ? `<button type="button" class="btn primary" data-day="all">Start today’s ${minutes} minutes</button>` : '',
+      can && done ? '<button type="button" class="btn small" data-day="all">Go again</button>' : '',
+      fresh && n && !done ? '<button type="button" class="btn small" data-day="review">Without the new case</button>' : '',
+      plan.hands.length && (done || !n) ? '<button type="button" class="btn small" data-day="free">Free practice</button>' : '',
+      '<button type="button" class="btn small" data-day="quiz">Spot the case</button>',
+    ].join('');
+    return `
+      <div class="today-head">
+        <div><h2>Your path</h2><p>The 16 cases of 2-look OLL and PLL, easiest first. Nothing is locked: press any case to open it.</p></div>
+        <div class="today-count"><b>${path.hands} of ${path.total}</b><span>in the hands</span><div class="xp-bar small"><i style="width:${(path.hands / path.total) * 100}%"></i></div></div>
+      </div>
+      ${row('oll', '2-look OLL')}${row('pll', '2-look PLL')}
+      <div class="today-day ${done ? 'done' : ''}"><p>${say}</p><div class="today-btns">${btns}</div></div>`;
+  }
 
   /** The demo of a ladder case ran to its end: that is the ladder's first step. */
   watched() {
@@ -114,8 +197,9 @@ export class LearnTab {
   }
 
   render() {
-    if (this.practising) return this.ladderView.render();
-    const done = learned.all(), st = this.step(), set = this.set(), rungs = ladder.all();
+    if (this.over) return this.over.render();
+    const done = learned.all(), st = this.step(), set = this.set(), rungs = ladder.all(), nextId = pathState(rungs).next?.id;
+    this.$('today').innerHTML = this.todayHtml();
     const count = (s) => { const ids = new Set(s.sets.flatMap(casesOf).map((a) => a.id)); return [[...ids].filter((id) => done.has(id)).length, ids.size]; };
     this.$('chapters').innerHTML = `
       <div class="path-steps">${this.method.steps.map((s, i) => {
@@ -131,7 +215,7 @@ export class LearnTab {
             <div class="alg-text">
               <b>${a.name}</b>
               <code>${a.alg}</code>
-              ${caseHelp(a).own ? this.handsHtml(rungs[a.id]) : ''}
+              ${caseHelp(a).own ? this.handsHtml(rungs[a.id]) || (a.id === nextId ? '<span class="hands next">Next on your path</span>' : '') : ''}
             </div>
             <button type="button" class="tick" data-learned aria-pressed="${done.has(a.id)}" title="${done.has(a.id) ? 'Learned' : 'Mark as learned'}" aria-label="${done.has(a.id) ? 'Learned' : 'Mark as learned'}">✓</button>
           </div>`;

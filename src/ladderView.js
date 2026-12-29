@@ -9,6 +9,7 @@ import { caseHelp } from './caseHelp.js';
 import { casePicture, chunksHtml } from './caseSheet.js';
 import { movesHtml } from './ui.js';
 import { ladder } from './store.js';
+import { dayOf } from './due.js';
 import { AlgPlayer } from './algPlayer.js';
 import { Practice, STAGES, holdSay, flipNames } from './ladder.js';
 
@@ -25,6 +26,7 @@ export class LadderView extends DrillView {
   constructor(el, { back, time, ...opts }) {
     super(el, { ...opts, title: '', subtitle: '', timed: false });
     this.time = time;
+    this.back = back;
     el.classList.add('ladder');
     this.view.say = flipNames; // the demo turns the cube in its own names: show them as held
     this.player = new AlgPlayer(this.view, {
@@ -36,14 +38,23 @@ export class LadderView extends DrillView {
     title.querySelector('button').onclick = back;
   }
 
-  /** Start (or carry on) the ladder of one case. */
-  open(c) {
+  /** Start (or carry on) the ladder of one case. `opts` go to the Practice (the daily session sets some). */
+  open(c, opts = {}) {
     this.case = c;
     this.help = caseHelp(c);
-    this.p = new Practice(c, this.help, { progress: ladder.get(c.id), onSave: (progress) => ladder.set(c.id, progress) });
-    this.$('name').textContent = c.name;
+    this.p = new Practice(c, this.help, { progress: ladder.get(c.id), onSave: (progress) => ladder.set(c.id, progress), today: dayOf, ...opts });
+    this.$('name').textContent = this.heading(c);
     this.go(this.p.stage);
   }
+
+  // What the daily session (dailyView.js) changes about the screen.
+  heading(c) { return c.name; }
+  baseButtons() { return [['restart', 'Start this step again']]; }
+  handsButtons() { return [['more', 'Keep practising'], ['time', 'Time it in Training', 'main']]; }
+  handsNote() { return 'It stays marked on the Learn page. Come back to it now and then to keep it.'; }
+  offersTiming() { return true; }
+  /** A run is finished and the practice waits to be told what follows (`once`). */
+  ran() {}
 
   show() {
     this.active = true;
@@ -78,13 +89,13 @@ export class LadderView extends DrillView {
 
   /** Where the short setup does not apply, the solver works out the way to the case. */
   askSolver() {
-    const p = this.p, { from, target } = p;
+    const p = this.p, { from, target, targets } = p;
     if (p.phase !== 'preparing' || this.asked === target) return;
     this.asked = target;
-    scrambleTo(from, target).then((setup) => {
+    Promise.all(targets.map((to) => scrambleTo(from, to))).then((setups) => {
       if (this.p !== p || p.phase !== 'preparing' || p.target !== target) return;
       this.asked = null;
-      p.solved(setup, this.getCube().toString(), performance.now());
+      p.solved(setups, this.getCube().toString(), performance.now());
       this.askSolver();
       this.render();
     });
@@ -109,6 +120,7 @@ export class LadderView extends DrillView {
     this.seen = this.getCube().toString();
     if (this.p.phase === 'idle') return;
     this.p.move(face, amount, this.seen, performance.now());
+    if (this.p.phase === 'done') this.ran();
     this.askSolver();
   }
 
@@ -148,7 +160,10 @@ export class LadderView extends DrillView {
     if (!p || !this.active) return;
     const c = this.case, h = this.help, g = p.guide, stage = stageOf(p.stage);
     const fixWords = 'That was a different turn. Turn it back, then carry on.';
-    let label = stage.name, status = '', body = '', fix = '', arrow = null, basis = 'yellow-top', buttons = [['restart', 'Start this step again']];
+    let label = stage.name, status = '', body = '', fix = '', arrow = null, basis = 'yellow-top', buttons = this.baseButtons();
+    // A review of the daily session: the case is not named or pictured until help is needed.
+    const blind = p.blind, name = blind ? 'the next case' : c.name;
+    const unseen = (head, text) => `<div class="hold-check"><div class="unseen" aria-hidden="true">?</div><div><b>${head}</b><p>${text}</p></div></div>`;
     const bodyClass = ['moves'];
 
     if (p.stage === 'watch') {
@@ -167,34 +182,35 @@ export class LadderView extends DrillView {
     } else if (p.phase === 'idle') {
       return this.begin(), this.render();
     } else if (p.phase === 'preparing') {
-      label = `Getting ${c.name} ready…`;
+      label = `Getting ${name} ready…`;
       status = [this.lastLine(), 'One moment.'].filter(Boolean).join(' ');
     } else if (p.phase === 'setup') {
       const n = turns(p.setup);
-      label = `Get ${c.name} onto your cube · ${HELD}`;
+      label = `Get ${name} onto your cube · ${HELD}`;
       status = g.stack.length ? fixWords : [this.lastLine(),
         p.undo ? `Back to the start: ${plural(n, 'turn')}.` : p.last && p.short ? `Bring the case back: ${p.again ? 'the same algorithm once more' : 'the algorithm backwards'}${!p.spin ? '' : n > turns(c.alg) ? ', then the top' : ', with another turn of the top at the end'}. ${plural(n, 'turn')}.`
-          : `Follow the arrows: ${plural(n, 'turn')} put the case on your cube.`].filter(Boolean).join(' ');
+          : `Follow the arrows: ${plural(n, 'turn')} put ${blind ? name : 'the case'} on your cube.`].filter(Boolean).join(' ');
       body = movesHtml(g, p.setup);
       fix = g.fixes().join(' ');
       arrow = g.hint();
       basis = g.basis();
     } else if (p.phase === 'hold') {
       const stray = p.strays.fixes(), told = p.holdHelp();
-      label = `Hold it · ${c.name}`;
-      status = stray.length ? 'The top is not in place yet. Turn that back first.' : `Keep ${HELD}. Only the top layer turns now.`;
-      body = `<div class="hold-check">${casePicture(c, h)}<div><b>Hold it like the picture</b>${p.stage === 'picture' && !told ? '' : `<p>${h.hold}</p>`}
-        <p class="turn">${told ? holdSay(p.turn) : 'Turn the top until it sits like the picture.'}</p></div></div>`;
+      label = p.shown ? `Hold it · ${c.name}` : 'Which case is it?';
+      status = stray.length ? 'The top is not in place yet. Turn that back first.' : (blind && this.lastLine()) || `Keep ${HELD}. Only the top layer turns now.`;
+      body = p.shown ? `<div class="hold-check">${casePicture(c, h)}<div><b>Hold it like the picture</b>${p.stage === 'picture' && !told ? '' : `<p>${h.hold}</p>`}
+        <p class="turn">${told ? holdSay(p.turn) : 'Turn the top until it sits like the picture.'}</p></div></div>`
+        : unseen('Look at the top of your cube', 'Find the case. Then turn the top until you hold it the way its algorithm starts.');
       bodyClass.push('plain');
       fix = flipNames(stray.join(' '));
       arrow = stray[0] ?? (told ? flipNames(p.turn) : null);
-      if (!told) buttons.push(['hint', 'Hint']);
+      if (!told) buttons.push(['hint', p.shown ? 'Hint' : 'Show me']);
     } else if (p.phase === 'hands') {
       label = `${c.name} is in your hands`;
       status = 'Five clean runs in a row, from the picture alone. Well done.';
-      body = `<div class="hold-check">${casePicture(c, h)}<div><b>In the hands</b>${pipsHtml(5, 5)}<p>It stays marked on the Learn page. Come back to it now and then to keep it.</p></div></div>`;
+      body = `<div class="hold-check">${casePicture(c, h)}<div><b>In the hands</b>${pipsHtml(5, 5)}<p>${this.handsNote()}</p></div></div>`;
       bodyClass.push('plain');
-      buttons = [['more', 'Keep practising'], ['time', 'Time it in Training', 'main']];
+      buttons = this.handsButtons();
     } else { // run
       const help = p.help(), fixing = g.stack.length > 0, at = g.index + 1;
       const good = p.ticked ? 'Good hold. ' : '';
@@ -209,12 +225,17 @@ export class LadderView extends DrillView {
         body = `<div class="chunks">${chunksHtml(h.chunks, start + (seg.back ? seg.count - done : done + 1))}</div>
           ${seg.back ? `<div class="moves small back">${movesHtml({ hint: true, index: done, stack: g.stack, remaining: () => g.remaining() }, seg.moves)}</div>` : ''}`;
         bodyClass.push('plain');
+      } else if (!p.shown) {
+        label = 'From memory';
+        status = (p.ticked && this.lastLine()) || 'From memory now. Stuck? Wait a moment, or press Hint.';
+        body = unseen(p.ticked ? 'This hold is right' : 'Your cube is the picture', 'Do the algorithm of the case you see. Slow is fine.');
+        bodyClass.push('plain');
       } else if (p.stage === 'picture') {
         const [n, of] = p.count();
-        label = p.inHands ? 'From the picture · in your hands' : `From the picture · ${n} of ${of} clean runs`;
+        label = blind ? `${c.name} · from the picture` : p.inHands ? 'From the picture · in your hands' : `From the picture · ${n} of ${of} clean runs`;
         status = fixing ? fixWords : help.arrows ? 'Here is this part. It hides again when the part is done.'
           : `${good}Nothing but the picture now. Stuck? Wait a moment, or press Hint.`;
-        body = `<div class="hold-check">${casePicture(c, h)}<div>${pipsHtml(n, of)}
+        body = `<div class="hold-check">${casePicture(c, h)}<div>${blind ? `<b>${c.name}</b>` : pipsHtml(n, of)}
           <div class="chunks">${chunksHtml(h.chunks, at, { only: (i) => i === help.letters })}</div></div></div>`;
         bodyClass.push('plain');
       } else if (p.stage === 'names') {
@@ -235,7 +256,7 @@ export class LadderView extends DrillView {
       basis = g.basis();
       if (p.fading() && !help.arrows) buttons.push(['hint', 'Hint']);
     }
-    if (p.inHands && p.phase !== 'hands' && p.stage !== 'watch') buttons.push(['time', 'Time it in Training']);
+    if (p.inHands && p.phase !== 'hands' && p.stage !== 'watch' && this.offersTiming()) buttons.push(['time', 'Time it in Training']);
 
     this.$('label').textContent = label;
     this.setStatus(status);
@@ -248,6 +269,13 @@ export class LadderView extends DrillView {
     this.view.orient(basis);
     this.buttons(buttons);
 
+    const side = this.side();
+    if (this.sideHtml !== side) this.$('side').innerHTML = this.sideHtml = side;
+  }
+
+  /** The panel on the right: the case, and the five steps. */
+  side() {
+    const p = this.p, c = this.case, h = this.help;
     const at = STAGES.findIndex((s) => s.id === p.stage);
     const rung = (s, i) => {
       const done = p.met(s.id), counted = s.id === 'names' || s.id === 'picture', [n, of] = counted ? p.count(s.id) : [];
@@ -255,12 +283,11 @@ export class LadderView extends DrillView {
       return `<li><button type="button" data-stage="${s.id}" class="${done ? 'done' : ''} ${i === at ? 'here' : ''}">
         <i>${done ? '✓' : i + 1}</i><span><b>${s.name}</b><small>${note}</small></span></button></li>`;
     };
-    const side = `
+    return `
       <div class="card ladder-case">${casePicture(c, h)}
         ${p.stage === 'picture' && !p.holdShown && p.phase !== 'hands' ? '<p class="rungs-note">From here on, the picture is all you get.</p>' : `<dl><dt>Spot it</dt><dd>${h.spot}</dd><dt>Hold it</dt><dd>${h.hold}</dd></dl>`}</div>
       <div class="card"><h3>Five steps</h3><ol class="rungs">${STAGES.map(rung).join('')}</ol>
         <p class="rungs-note">${p.inHands ? `${c.name} is in your hands.` : 'It moves on by itself. Press a step to go back to it, or to jump ahead.'}</p></div>
       <div class="card tip"><h3>Good to know</h3><p>The app follows every turn, but it cannot see your hands. It takes it that you hold the cube ${HELD}.</p></div>`;
-    if (this.sideHtml !== side) this.$('side').innerHTML = this.sideHtml = side;
   }
 }

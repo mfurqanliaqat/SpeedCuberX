@@ -67,6 +67,7 @@ export function sheetHtml(h, at = 0) {
   const extra = [
     h.from ? `<p><b>Built from</b>${h.from}</p>` : '',
     h.tip ? `<p><b>Tip</b>${h.tip}</p>` : '',
+    h.after ? `<p><b>Afterwards</b>${h.after}</p>` : '',
   ].join('');
   return `<ol class="sheet-steps">${steps}</ol>${extra ? `<div class="sheet-extra">${extra}</div>` : ''}`;
 }
