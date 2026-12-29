@@ -48,6 +48,18 @@ export const learned = {
   },
 };
 
+/**
+ * The practice ladder of Learn, per case: { done: [stage ids], names, picture,
+ * hands }. `hands` is the day the case got "in the hands" (five clean runs in a
+ * row from the picture alone). It is a mark of its own: `learned` is the tick
+ * the user sets by hand.
+ */
+export const ladder = {
+  all() { return read('ladder', {}); },
+  get(id) { return this.all()[id] ?? null; },
+  set(id, progress) { write('ladder', { ...this.all(), [id]: progress }); },
+};
+
 /** Practice-drill progress and options, one key per drill. */
 export const drills = {
   get(key, fallback) { return read('drill:' + key, fallback); },

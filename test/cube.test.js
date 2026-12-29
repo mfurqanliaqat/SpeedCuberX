@@ -13,6 +13,9 @@ import { caseTarget, stepDone, recognise } from '../src/algCase.js';
 import { randomScramble, ScrambleTracker, simplify } from '../src/scramble.js';
 import { spokenMove, parseMove, MoveVoice } from '../src/speech.js';
 import { hold, frame, frontsFor, held, cubeNames, restView, solveView, validHold } from '../src/hold.js';
+import { scrambleTo } from '../src/training.js';
+import { Practice, STAGES, CLEAN_RUNS, NAMES_RUNS, PART_ROUNDS, STALL_MS, holdTurn, holdsOf, holdSay, setupAlg, ownSetup, flows, partPlan, flipNames } from '../src/ladder.js';
+import { chunksHtml } from '../src/caseSheet.js';
 
 let failed = 0;
 const test = (name, fn) => {
@@ -629,6 +632,273 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
     assert.equal(fullById.get('pll-a').name, 'Aa perm');
     assert.ok(!beginner.some((c) => c.id === 'pll-a'));
     assert.equal(by('pll-t').alg, fullById.get('pll-t').alg);
+  });
+
+  // ---- The practice ladder: every instruction is true for the cube, and the counting is right ----
+  const U4 = ['', 'U', 'U2', "U'"];
+  const heldRun = (cube, moves) => cube.clone().apply(`z2 ${moves} z2`);
+  const reached = (cube, goal) => U4.some((u) => stepDone(heldRun(cube, u), goal));
+  /** The face turns a cube reports for moves written as held, quarter by quarter. */
+  const reported = (alg) => new AlgGuide(alg).steps.flatMap((st) => Object.entries(st.owed).flatMap(([f, n]) => (n === 3 ? [[f, 3]] : Array.from({ length: n }, () => [f, 1]))));
+
+  test('ladder: the hold check says how to turn the top, truly, for all 16 cases at all four positions', () => {
+    // What the words mean: "to the left" is where the front of the top layer goes.
+    const frontGoesTo = (turn) => [...'LRB'].find((x) => new Cube().apply(turn).toString().slice('URFDLB'.indexOf(x) * 9, 'URFDLB'.indexOf(x) * 9 + 3) === 'FFF');
+    assert.ok(frontGoesTo('U') === 'L' && /once to the left/.test(holdSay('U')));
+    assert.ok(frontGoesTo("U'") === 'R' && /once to the right/.test(holdSay("U'")));
+    assert.ok(frontGoesTo('U2') === 'B' && /half way round/.test(holdSay('U2')));
+    assert.equal(holdSay(''), '');
+    // The arrow on the 3D cube is the same turn in the cube's own names: yellow is its D face.
+    for (const u of U4.slice(1)) assert.equal(heldRun(new Cube(), u).toString(), new Cube().apply(flipNames(u)).toString(), u);
+    for (const c of beginner) {
+      // The correct holds are the ones the hold texts were checked against above: one source, the cube model.
+      assert.equal(holdsOf(c).join(''), [0, 1, 2, 3].filter((auf) => worksFrom(c.id, auf)).join(''), `${c.id}: which holds are correct`);
+      for (let n = 0; n < 12; n++) {
+        const auf = n % 4, start = new Cube(caseTarget(c.goal, c.alg, auf)), turn = holdTurn(start.toString(), c);
+        assert.ok(U4.includes(turn), `${c.id} at ${auf}: the case is found`);
+        assert.equal(turn === '', holdsOf(c).includes(auf), `${c.id} at ${auf}: a tick exactly when the hold is correct`);
+        assert.ok(reached(heldRun(start, `${turn} ${c.alg}`), c.goal), `${c.id} at ${auf}: after "${holdSay(turn)}" the algorithm finishes the step`);
+        if (turn === 'U2') for (const u of ['U', "U'"]) assert.ok(!reached(heldRun(start, `${u} ${c.alg}`), c.goal), `${c.id} at ${auf}: half way round only when one turn is not enough`);
+        if (turn) assert.ok(!reached(heldRun(start, c.alg), c.goal), `${c.id} at ${auf}: no turn asked for when none is needed`);
+      }
+      assert.equal(holdTurn(SOLVED, c), null, `${c.id}: not on a solved cube`);
+      assert.equal(holdTurn(new Cube().apply('R U F').toString(), c), null, `${c.id}: not on a scrambled cube`);
+    }
+  });
+
+  test('ladder: the short setup brings the case back, the asked way round, in no more turns than the algorithm plus one', () => {
+    assert.deepEqual(beginner.filter((c) => ownSetup(c.alg)).map((c) => c.id), ['oll-h', 'pll-y', 'pll-t', 'pll-h', 'pll-z'], 'cases whose algorithm is its own setup');
+    for (const c of beginner) {
+      const count = (alg) => parseAlg(alg).length;
+      for (let n = 0; n < 8; n++) {
+        // The cube as a finished run leaves it, with whatever the later steps still have to do.
+        const done = heldRun(new Cube(caseTarget(c.goal, c.alg, 0)), `${c.alg} ${U4[c.goal === 'solved' ? n % 4 : 0]}`);
+        assert.ok(flows(done.toString(), c) && holdTurn(done.toString(), c) === null, `${c.id}: step finished, case gone`);
+        for (let spin = 0; spin < 4; spin++) {
+          const setup = setupAlg(c, spin), back = heldRun(done, setup), turn = holdTurn(back.toString(), c);
+          assert.ok(count(setup) <= count(c.alg) + 1, `${c.id}: ${setup}`);
+          assert.ok(!/U\S* U\S*$/.test(setup), `${c.id}: no two turns of the top in a row at the end`);
+          assert.ok(!flows(back.toString(), c) && turn !== null, `${c.id}: the case is back`);
+          assert.equal(turn === '', holdsOf(c).includes(spin), `${c.id}: it sits ${spin} turns from the picture`);
+          assert.ok(reached(heldRun(back, `${turn} ${c.alg}`), c.goal), `${c.id}: and the algorithm finishes it again`);
+          // The guided turns do the setup, wide moves and middle layers included.
+          const cube = done.clone(), g = new AlgGuide(setup);
+          for (const [f, q] of reported(setup)) { cube.turn(f, q); g.push(f, q); }
+          assert.ok(g.done() && !g.mistakes && cube.toString() === back.toString(), `${c.id}: guided setup`);
+        }
+      }
+    }
+  });
+
+  test('ladder: part by part does the algorithm exactly once, each new part three times', () => {
+    for (const c of beginner) {
+      const h = caseHelp(c), plan = partPlan(h.chunks), start = new Cube().apply(`z2 ${invertAlg(c.alg)} z2`);
+      assert.equal(heldRun(start, plan.alg).toString(), heldRun(start, c.alg).toString(), `${c.id}: the cube ends where the algorithm ends`);
+      assert.equal(plan.turns, parseAlg(plan.alg).length);
+      const seen = new Set();
+      h.chunks.forEach((ch, i) => {
+        const segs = plan.segs.filter((x) => x.part === i), n = parseAlg(ch.moves).length, rounds = n < 2 || seen.has(ch.moves) ? 1 : PART_ROUNDS;
+        seen.add(ch.moves);
+        assert.equal(segs.filter((x) => !x.back).length, rounds, `${c.id} part ${i + 1}: done ${rounds} times`);
+        assert.equal(segs.filter((x) => x.back).length, rounds - 1, `${c.id} part ${i + 1}: taken back in between`);
+        for (const x of segs) assert.equal(x.moves, x.back ? invertAlg(ch.moves) : ch.moves);
+        assert.ok(!segs.at(-1).back, 'a part ends done, never taken back');
+      });
+      let at = 0;
+      for (const x of plan.segs) { assert.equal(x.from, at, `${c.id}: segments follow each other`); at += x.count; }
+      const g = new AlgGuide(plan.alg), live = start.clone();
+      for (const [f, q] of reported(plan.alg)) { live.turn(f, q); g.push(f, q); }
+      assert.ok(g.done() && !g.mistakes, `${c.id}: the guided turns follow it, going back included`);
+      assert.ok(reached(live, c.goal), `${c.id}: the step is finished at the end`);
+    }
+    const sune = partPlan(caseHelp(by('oll-sune')).chunks);
+    assert.equal(sune.alg, "R U R' R U' R' R U R' R U' R' R U R' U R R' U' U R R' U' U R U2 R' R U2 U2 R' R U2 U2 R'");
+    assert.deepEqual(partPlan(caseHelp(by('oll-h')).chunks).segs.map((x) => x.rounds), [1, 3, 3, 3, 3, 3, 1, 1, 1], 'H: the sexy move is practised once, not three times over');
+  });
+
+  test('ladder: the demo twin and the hidden letters', () => {
+    assert.equal(flipNames("R U' F2 r M E' S x y' z"), "L D' F2 l M' E S x' y z");
+    for (const c of beginner) {
+      assert.equal(flipNames(flipNames(c.alg)), c.alg, c.id);
+      assert.equal(new Cube().apply(`z2 ${invertAlg(c.alg)} z2`).apply(flipNames(c.alg)).toString(), SOLVED, `${c.id}: the demo's moves in the cube's own names solve its case`);
+    }
+    const chunks = caseHelp(by('oll-sune')).chunks, text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    assert.equal(text(chunksHtml(chunks, 1)), "R U R' Pair out U R Top on, right up U2 R' Half turn, pair in");
+    assert.equal(text(chunksHtml(chunks, 1, { letters: () => false })), '• • • Pair out • • Top on, right up • • Half turn, pair in', 'names only: no letter anywhere');
+    assert.equal(text(chunksHtml(chunks, 4, { letters: (i) => i === 1 })), '• • • Pair out U R Top on, right up • • Half turn, pair in', 'a hint shows one part');
+    assert.equal(text(chunksHtml(chunks, 4, { only: (i) => i === 1 })), 'U R Top on, right up');
+    assert.equal(chunksHtml(chunks, 4, { only: () => false }), '', 'picture only: nothing');
+  });
+
+  /** A Practice with a model cube under it. `spin` is the top position every setup of a fading stage ends on. */
+  const rig = (id, progress, spin = 1) => {
+    const c = by(id), saved = [];
+    const p = new Practice(c, caseHelp(c), { progress, random: () => spin / 4, today: () => '2026-01-02', onSave: (x) => saved.push(JSON.parse(JSON.stringify(x))) });
+    const cube = new Cube();
+    let now = 1000;
+    const turn = (f, q) => { cube.turn(f, q); now += 100; p.move(f, q, cube.toString(), now); };
+    const r = {
+      p, c, cube, saved,
+      get now() { return now; },
+      wait(ms) { now += ms; return p.tick(now); },
+      held(alg) { for (const [f, q] of reported(alg)) turn(f, q); },
+      begin() { p.prepare(cube.toString(), now); },
+      /** Set the case up and put it in a correct hold: ready for the first turn. */
+      ready() {
+        if (p.phase === 'setup') r.held(p.setup);
+        if (p.phase === 'hold') r.held(p.turn);
+        assert.equal(p.phase, 'run');
+      },
+      run() { r.ready(); r.held(p.inParts() ? p.plan.alg : c.alg); },
+    };
+    return r;
+  };
+  const FADED = { done: ['watch', 'follow', 'parts', 'names'] };
+
+  test('ladder: five clean runs in a row from the picture put the case in the hands', () => {
+    const r = rig('oll-sune', FADED), p = r.p;
+    assert.equal(p.stage, 'picture');
+    r.begin();
+    assert.ok(p.phase === 'setup' && p.short && p.setup === "R U2 R' U' R U' R' U", 'from a solved cube: the algorithm backwards, then the top');
+    r.held(p.setup);
+    assert.ok(p.phase === 'hold' && p.turn === "U'" && !p.holdHelp(), 'the case sits one turn off, and the last stage does not say which way');
+    r.held("U'");
+    assert.ok(p.phase === 'run' && p.ticked, 'the right hold starts the run');
+    assert.deepEqual(p.help(), { letters: -1, names: false, arrows: false }, 'nothing but the picture');
+    for (let n = 1; n < CLEAN_RUNS; n++) {
+      r.run();
+      assert.deepEqual([p.progress.picture, p.inHands, p.phase, p.last.clean], [n, false, 'setup', true], `clean run ${n}`);
+      assert.deepEqual(p.count(), [n, CLEAN_RUNS]);
+    }
+    r.run();
+    assert.deepEqual([p.progress.picture, p.progress.hands, p.phase, p.earned], [CLEAN_RUNS, '2026-01-02', 'hands', true]);
+    assert.ok(p.met('picture') && p.inHands);
+    assert.deepEqual(r.saved.at(-1), p.progress, 'and it is saved');
+    assert.ok(r.cube.phases('U').oll, 'the cube is left with its step finished');
+    // Carrying on keeps the mark, whatever happens next.
+    p.choose('picture'); r.begin(); r.ready(); r.held('R F');
+    assert.ok(p.progress.picture === 0 && p.inHands && p.progress.hands === '2026-01-02');
+  });
+
+  test('ladder: a wrong turn, a stall, a hint or a turn of another side resets the count', () => {
+    const r = rig('oll-sune', { ...FADED, picture: 3 }), p = r.p;
+    const fresh = () => { p.progress.picture = 3; r.ready(); };
+    r.begin();
+    // A wrong turn: the count drops at once, the way back is shown, and the part's letters stay until the part is done.
+    fresh(); r.held('R U'); r.held('F');
+    assert.deepEqual([p.progress.picture, p.clean, p.note, p.guide.fixes().join()], [0, false, 'wrong', "F'"]);
+    assert.deepEqual(p.help(), { letters: 0, names: false, arrows: true });
+    r.held("F'");
+    assert.ok(p.hinted && !p.guide.stack.length, 'taken back: the hint stays for this part');
+    r.held("R'");
+    assert.deepEqual(p.help(), { letters: -1, names: false, arrows: false }, 'part done: the help fades again');
+    r.held("U R U2 R'");
+    assert.deepEqual([p.phase, p.progress.picture, p.last.clean], ['setup', 0, false], 'the run is finished, but it does not count');
+    // A stall in the middle of a run, never before the first turn.
+    fresh();
+    assert.equal(r.wait(60000), false, 'looking at the case for a long time is not a stall');
+    r.held('R');
+    assert.equal(r.wait(STALL_MS - 200), false);
+    assert.equal(r.wait(200), true);
+    assert.deepEqual([p.progress.picture, p.note, p.help().letters, p.help().arrows], [0, 'stall', 0, true]);
+    assert.equal(r.wait(60000), false, 'only once');
+    r.held("U R' U R U2 R'");
+    assert.equal(p.progress.picture, 0);
+    // The Hint button.
+    fresh(); r.held("R U R' U"); p.hint();
+    assert.deepEqual([p.progress.picture, p.note, p.help().letters], [0, 'hint', 1]);
+    r.held("R U2 R'");
+    // Turning the top to find the hold is free. Turning another side before the hold is right is not.
+    p.progress.picture = 3;
+    r.held(p.setup);
+    assert.ok(p.phase === 'hold' && p.turn === "U'");
+    r.held('U');
+    assert.ok(p.phase === 'hold' && p.turn === 'U2' && p.progress.picture === 3 && p.clean, 'the wrong way round: just a new instruction');
+    r.held('R');
+    assert.deepEqual([p.phase, p.progress.picture, p.clean, p.holdHelp(), flipNames(p.strays.fixes().join())], ['hold', 0, false, true, "R'"]);
+    r.held("R'"); r.held('U2');
+    assert.equal(p.phase, 'run');
+    // The hold is right and the top is turned again before the first move: back to the hold check, no harm done.
+    r.held(p.c.alg); // finish this one
+    p.progress.picture = 3; r.ready(); r.held('U');
+    assert.ok(p.phase === 'hold' && p.turn === "U'" && p.clean && p.progress.picture === 3);
+    r.held("U'"); r.held(p.c.alg);
+    assert.equal(p.progress.picture, 4);
+    // In the first stages nothing is counted and help is always there.
+    const f = rig('oll-sune', { done: ['watch'] });
+    assert.equal(f.p.stage, 'follow');
+    f.begin(); f.ready(); f.held('R F'); f.p.hint();
+    assert.deepEqual(f.p.help(), { letters: 'all', names: true, arrows: true });
+    assert.equal(f.wait(60000), false);
+  });
+
+  test('ladder: the steps follow each other by themselves, and a step can be picked freely', () => {
+    const r = rig('pll-z'), p = r.p; // Z: middle-layer turns, two correct holds, its own setup
+    assert.deepEqual([p.stage, p.phase], ['watch', 'watch']);
+    p.watched();
+    assert.deepEqual(r.saved.at(-1).done, ['watch']);
+    p.choose('follow'); r.begin();
+    assert.ok(p.again && p.setup === by('pll-z').alg, 'the algorithm sets its own case up');
+    r.run();
+    assert.deepEqual([p.stage, p.last.next, p.phase], ['parts', 'parts', 'setup'], 'follow: one run');
+    r.ready();
+    assert.ok(p.inParts() && p.seg().part === 0 && p.seg().round === 1);
+    r.held(p.plan.segs[0].moves);
+    assert.ok(p.seg().back && p.part() === 0, 'then the part is taken back');
+    r.held(p.plan.alg.split(' ').slice(p.plan.segs[0].count).join(' '));
+    assert.deepEqual([p.stage, p.joined, p.phase, p.last.parts], ['parts', true, 'setup', true], 'after the parts: all of it in one go');
+    r.run();
+    assert.deepEqual([p.stage, p.progress.done.join()], ['names', 'watch,follow,parts']);
+    assert.deepEqual(p.help(), { letters: -1, names: true, arrows: false });
+    for (let n = 0; n < NAMES_RUNS; n++) r.run();
+    assert.deepEqual([p.stage, p.progress.names, p.progress.picture], ['picture', NAMES_RUNS, 0]);
+    for (let n = 0; n < CLEAN_RUNS; n++) r.run();
+    assert.ok(p.inHands && p.phase === 'hands');
+    assert.ok(r.cube.isSolved() || U4.some((u) => heldRun(r.cube, u).isSolved()), 'Z leaves the cube solved');
+    // Every case climbs the whole ladder on the model cube, whichever way round its setups end.
+    for (const c of beginner) for (const spin of [0, 1, 2, 3]) {
+      const x = rig(c.id, { done: ['watch'] }, spin);
+      x.begin();
+      for (let n = 0; n < 2 + NAMES_RUNS + CLEAN_RUNS; n++) x.run();
+      x.run(); // parts take two: the parts, then all of it
+      assert.ok(x.p.inHands && x.p.progress.done.length === STAGES.length, `${c.id} (${spin})`);
+      assert.ok(reached(x.cube, c.goal), `${c.id}: step finished at the end`);
+    }
+    // A later step can be picked first, and the ladder carries on after the furthest one passed.
+    const j = rig('oll-line');
+    j.p.choose('picture'); j.begin();
+    for (let n = 0; n < CLEAN_RUNS; n++) j.run();
+    assert.ok(j.p.inHands);
+    assert.equal(new Practice(by('oll-line'), caseHelp(by('oll-line')), { progress: { done: ['names'] } }).stage, 'picture');
+  });
+
+  test('ladder: from any cube the case is set up, and a run started over goes back the way it came', () => {
+    Solver.initSolver();
+    const r = rig('oll-pi', { done: ['watch'] }), p = r.p;
+    r.cube.apply("R U F' L2 D B R' U2");
+    r.begin();
+    assert.equal(p.phase, 'preparing');
+    const setup = scrambleTo(Solver, p.from, p.target);
+    r.cube.turn('F', 1); // turned while the setup was worked out: ask again
+    p.solved(setup, r.cube.toString(), r.now);
+    assert.ok(p.phase === 'preparing' && p.from === r.cube.toString());
+    p.solved(scrambleTo(Solver, p.from, p.target), r.cube.toString(), r.now);
+    assert.equal(p.phase, 'setup');
+    r.held(p.setup);
+    assert.ok(p.phase === 'run' && holdTurn(r.cube.toString(), by('oll-pi')) === '', 'the solver\'s moves, named as held, put the case on the cube');
+    const start = r.cube.toString();
+    r.held('R U2 R');
+    r.begin(); // "Start this step again" in the middle of the run
+    assert.ok(p.undo && p.setup === "R' U2 R'", 'the turns made, undone');
+    r.held(p.setup);
+    assert.ok(p.phase === 'run' && r.cube.toString() === start);
+    r.run();
+    assert.equal(p.stage, 'parts');
+    // The case is on the cube already: no setup at all.
+    const again = rig('oll-pi', { done: ['watch'] });
+    again.cube.s = start.split('');
+    again.begin();
+    assert.equal(again.p.phase, 'run');
   });
 }
 

@@ -32,17 +32,21 @@ function layout(chunks) {
 export const partAt = (chunks, at) => layout(chunks).findIndex((p) => at > p.from && at <= p.from + p.count);
 
 /**
- * The algorithm as coloured parts, each with its name underneath. `at` is how
- * many moves have been made: the part being turned is lit, and so is its move.
+ * The algorithm as coloured parts, each with its name underneath. `at` is the
+ * move that is lit (counted from 1), with the part it belongs to: the move
+ * just made in a demo, the next one to make on the cube. `letters(i)` says
+ * whether part i shows its moves or only a dot for each; `only(i)` whether
+ * the part is drawn at all.
  */
-export function chunksHtml(chunks, at = 0) {
-  return layout(chunks).map((p) => {
-    const on = at > p.from && at <= p.from + p.count;
-    const moves = p.moves.split(' ').map((m, i) => {
-      const n = p.from + i + 1;
-      return `<span class="${n === at ? 'now' : n < at ? 'done' : ''}">${m}</span>`;
+export function chunksHtml(chunks, at = 0, { letters = () => true, only = () => true } = {}) {
+  return layout(chunks).map((p, i) => {
+    if (!only(i)) return '';
+    const on = at > p.from && at <= p.from + p.count, open = letters(i);
+    const moves = p.moves.split(' ').map((m, k) => {
+      const n = p.from + k + 1;
+      return `<span class="${n === at ? 'now' : n < at ? 'done' : ''}">${open ? m : '•'}</span>`;
     }).join(' ');
-    return `<div class="chunk k${p.colour} ${on ? 'on' : ''} ${p.trick ? 'trick' : ''}"><code>${moves}</code><small>${p.name}</small></div>`;
+    return `<div class="chunk k${p.colour} ${on ? 'on' : ''} ${p.trick ? 'trick' : ''} ${open ? '' : 'veiled'}"><code>${moves}</code><small>${p.name}</small></div>`;
   }).join('');
 }
 
