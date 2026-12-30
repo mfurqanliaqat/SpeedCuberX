@@ -4,15 +4,16 @@
 import { CubeView } from './view3d.js';
 import { Cube, formatMove, invertAlg } from './cube.js';
 import { LL_SCHEME, caseSvg } from './net.js';
-import { METHODS, casesOf } from './methods.js';
+import { METHODS, casesOf, groupsOf } from './methods.js';
 import { caseHelp, groupHelp } from './caseHelp.js';
-import { casePicture, sheetHtml, chunksHtml, movesByPart, partAt } from './caseSheet.js';
-import { learned, ladder, review, daily as lastDay, settings } from './store.js';
+import { casePicture, sheetHtml, choiceHtml, chunksHtml, movesByPart, partAt } from './caseSheet.js';
+import { learned, ladder, review, picks, daily as lastDay, settings } from './store.js';
+import { keyOf, baseOf } from './choice.js';
 import { game } from './game.js';
 import { AlgPlayer } from './algPlayer.js';
 import { LadderView, pipsHtml } from './ladderView.js';
 import { STAGES, CLEAN_RUNS } from './ladder.js';
-import { PATH, pathState } from './path.js';
+import { learnPath, pathState } from './path.js';
 import { planDay } from './daily.js';
 import { DailyView, rungWords } from './dailyView.js';
 import { QuizView } from './quizView.js';
@@ -64,10 +65,14 @@ export class LearnTab {
       this.player.pause();
       if (this.help.own) this.openLadder(); else practise(this.current.id, this.set().id);
     };
+    // The list of algorithms on a case's sheet stays open or shut as it was left, whatever is redrawn.
+    el.addEventListener('toggle', (e) => { if (e.target.matches?.('.alg-choice')) this.choiceOpen = e.target.open; }, true);
     el.addEventListener('click', (e) => {
       const chapter = e.target.closest('[data-step]'), set = e.target.closest('[data-set]'), card = e.target.closest('[data-alg]');
       const tile = e.target.closest('[data-path]'), day = e.target.closest('[data-day]');
-      if (tile) this.jump(tile.dataset.path);
+      const option = e.target.closest('.sheet [data-pick]');
+      if (option) this.choose(option.dataset.pick);
+      else if (tile) this.jump(tile.dataset.path);
       else if (day) { this.player.pause(); day.dataset.day === 'quiz' ? this.openQuiz() : this.openDaily(day.dataset.day); }
       else if (chapter) { this.stepId = chapter.dataset.step; this.save(); this.render(); }
       else if (set) { this.setOf[this.stepId] = set.dataset.set; this.save(); this.render(); }
@@ -135,7 +140,7 @@ export class LearnTab {
     this.quizView.start();
   }
 
-  plan(today = dayOf()) { return planDay({ path: PATH, rungs: ladder.all(), reviews: review.all(), today }); }
+  plan(today = dayOf()) { return planDay({ path: learnPath(), rungs: ladder.all(), reviews: review.all(), today }); }
 
   /** Open a case of the path where it is explained. Nothing on the path is locked. */
   jump(id) {
@@ -165,10 +170,10 @@ export class LearnTab {
         ${caseSvg(caseOf(c.alg), c.kind)}<b>${c.name.replace(/ \(.*/, '')}</b>${state === 'next' ? '<em>Next</em>' : state === 'hands' ? '<em>✓</em>' : ''}</button>`;
     const row = (kind, title) => `<div class="trail"><span>${title}</span><div>${path.cases.filter((x) => x.c.kind === kind).map(tile).join('')}</div></div>`;
     const tomorrow = this.plan(addDays(dayOf(), 1)).due;
-    const begun = fresh && rungs[fresh.id]?.done?.length;
+    const begun = fresh && rungs[keyOf(fresh)]?.done?.length;
     const say = done ? `Done for today. ${tomorrow.length ? `Tomorrow: ${names(tomorrow)} ${tomorrow.length === 1 ? 'comes' : 'come'} back.` : 'Nothing comes back tomorrow.'}`
       : fresh && n ? `Today: ${begun ? `carry on with ${fresh.name}` : `a new case, ${fresh.name}`}, then ${n === 1 ? 'one case you know' : `${n} cases you know`}.`
-        : fresh ? `Today: ${begun ? `carry on with ${fresh.name} (${rungWords(rungs[fresh.id])})` : `a new case, ${fresh.name}`}. Nothing else is due.`
+        : fresh ? `Today: ${begun ? `carry on with ${fresh.name} (${rungWords(rungs[keyOf(fresh)])})` : `a new case, ${fresh.name}`}. Nothing else is due.`
           : n ? `Today: ${n === 1 ? 'one case is' : `${n} cases are`} due. There is no new case, all ${path.total} are in your hands.`
             : 'Nothing is due today, and there is no new case. Free practice is open if you feel like turning.';
     const can = fresh || n;
@@ -190,15 +195,15 @@ export class LearnTab {
 
   /** The demo of a ladder case ran to its end: that is the ladder's first step. */
   watched() {
-    const id = this.current.id, p = ladder.get(id) ?? { done: [] };
+    const key = keyOf(this.current), p = ladder.get(key) ?? { done: [] };
     if (!this.help.own || p.done.includes('watch')) return;
-    ladder.set(id, { ...p, done: [...p.done, 'watch'] });
+    ladder.set(key, { ...p, done: [...p.done, 'watch'] });
     this.render();
   }
 
   render() {
     if (this.over) return this.over.render();
-    const done = learned.all(), st = this.step(), set = this.set(), rungs = ladder.all(), nextId = pathState(rungs).next?.id;
+    const done = learned.all(), st = this.step(), set = this.set(), rungs = ladder.all(), next = pathState(rungs).next, nextKey = next && keyOf(next);
     this.$('today').innerHTML = this.todayHtml();
     const count = (s) => { const ids = new Set(s.sets.flatMap(casesOf).map((a) => a.id)); return [[...ids].filter((id) => done.has(id)).length, ids.size]; };
     this.$('chapters').innerHTML = `
@@ -215,28 +220,28 @@ export class LearnTab {
             <div class="alg-text">
               <b>${a.name}</b>
               <code>${a.alg}</code>
-              ${caseHelp(a).own ? this.handsHtml(rungs[a.id]) || (a.id === nextId ? '<span class="hands next">Next on your path</span>' : '') : ''}
+              ${caseHelp(a).own ? this.handsHtml(rungs[keyOf(a)]) || (keyOf(a) === nextKey ? '<span class="hands next">Next on your path</span>' : '') : ''}
             </div>
             <button type="button" class="tick" data-learned aria-pressed="${done.has(a.id)}" title="${done.has(a.id) ? 'Learned' : 'Mark as learned'}" aria-label="${done.has(a.id) ? 'Learned' : 'Mark as learned'}">✓</button>
           </div>`;
     const grid = (algs) => `<div class="alg-grid">${algs.map(card).join('')}</div>`;
-    const groups = set ? set.groups.map((g) => {
-      const n = g.algs.filter((a) => done.has(a.id)).length, help = groupHelp(g);
+    const groups = set ? groupsOf(set).map((g) => {
+      const n = g.cases.filter((a) => done.has(a.id)).length, help = groupHelp(g);
       // Cases sorted under small headings where the group's help has them (yellow corners on top: one, none, two).
-      const subs = help.subs ? [...new Set(g.algs.map((a) => a.sub))] : [];
+      const subs = help.subs ? [...new Set(g.cases.map((a) => a.sub))] : [];
       // The picked case is explained right under the row of cards it sits in.
       const here = (algs) => (this.current?.set === set.title && algs.some((a) => a.id === this.current.id) ? this.sheet() : '');
       return `
       <div class="alg-section">
         <div class="alg-head">
           <h3>${g.title}</h3>
-          <div class="xp-bar small"><i style="width:${(n / g.algs.length) * 100}%"></i></div>
-          <span>${n} / ${g.algs.length}</span>
+          <div class="xp-bar small"><i style="width:${(n / g.cases.length) * 100}%"></i></div>
+          <span>${n} / ${g.cases.length}</span>
         </div>
         ${help.tell ? `<p class="tell"><b>Which one is it?</b> ${help.tell}</p>` : ''}
-        ${subs.length ? subs.map((id) => { const algs = g.algs.filter((a) => a.sub === id); return `
+        ${subs.length ? subs.map((id) => { const algs = g.cases.filter((a) => a.sub === id); return `
         <div class="sub-head"><b>${help.subs[id].title}</b><span>${help.subs[id].tell}</span></div>
-        ${grid(algs)}${here(algs)}`; }).join('') : `${grid(g.algs)}${here(g.algs)}`}
+        ${grid(algs)}${here(algs)}`; }).join('') : `${grid(g.cases)}${here(g.cases)}`}
       </div>`;
     }).join('') : '';
 
@@ -262,7 +267,7 @@ export class LearnTab {
 
   /** Under the explanation: where the case stands on the ladder, and the way onto the cube. */
   ladderHtml() {
-    const p = ladder.get(this.current.id) ?? { done: [] }, next = p.hands ? null : STAGES[Math.min(STAGES.findLastIndex((s) => p.done.includes(s.id)) + 1, STAGES.length - 1)];
+    const p = ladder.get(keyOf(this.current)) ?? { done: [] }, next = p.hands ? null : STAGES[Math.min(STAGES.findLastIndex((s) => p.done.includes(s.id)) + 1, STAGES.length - 1)];
     const steps = STAGES.map((s) => `<li class="${p.done.includes(s.id) ? 'done' : s === next ? 'here' : ''}">${s.name}</li>`).join('');
     return `
           <div class="sheet-ladder">
@@ -284,12 +289,29 @@ export class LearnTab {
           <div class="sheet-body">
             <div class="sheet-head"><h3>${c.name}</h3><button type="button" class="btn small" data-watch>Watch it</button></div>
             ${sheetHtml(h, this.player.at)}
+            ${choiceHtml(c, { open: this.choiceOpen })}
           </div>
           ${this.ladderHtml()}
         </div>`;
   }
 
+  /**
+   * Use another algorithm for the picked case. The picture, the hold, the
+   * texts, the demo and the practice steps under the sheet are then those of
+   * that algorithm, here and everywhere else.
+   */
+  choose(pick) {
+    const base = baseOf(this.current);
+    if (pick === this.current.pick) return;
+    this.player.pause();
+    picks.set(base, pick);
+    this.pick(casesOf(this.set()).find((a) => baseOf(a) === base));
+    this.render();
+    game.check();
+  }
+
   pick(a) {
+    if (!this.current || baseOf(a) !== baseOf(this.current)) this.choiceOpen = false; // another case: its list starts folded
     this.current = a;
     this.help = caseHelp(a);
     this.$('demo-title').textContent = a.name;

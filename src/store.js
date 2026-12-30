@@ -1,4 +1,5 @@
 // Local persistence. Electron keeps localStorage in the app's user-data folder.
+import { useChoices } from './choice.js';
 
 const read = (k, fallback) => {
   try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; }
@@ -50,7 +51,23 @@ export const learned = {
 };
 
 /**
- * The practice ladder of Learn, per case: { done: [stage ids], names, picture,
+ * Which algorithm is in use for a case that offers more than one: { case id:
+ * alt key }, as written in algs.js. No entry means the main algorithm.
+ * choice.js turns this into the cases the whole app works with.
+ */
+export const picks = {
+  all() { return read('algs', {}); },
+  set(id, pick) {
+    const all = this.all();
+    if (pick) all[id] = pick; else delete all[id];
+    write('algs', all);
+  },
+};
+useChoices(() => picks.all());
+
+/**
+ * The practice ladder of Learn, per algorithm of a case (keyOf in choice.js:
+ * the case id for its main algorithm): { done: [stage ids], names, picture,
  * hands }. `hands` is the day the case got "in the hands" (five clean runs in a
  * row from the picture alone). It is a mark of its own: `learned` is the tick
  * the user sets by hand.
@@ -63,7 +80,7 @@ export const ladder = {
 
 /**
  * When each case that is in the hands comes back in the daily session of
- * Learn, per case: { level, due, last } (see due.js). Kept beside `ladder`,
+ * Learn, per algorithm of a case like `ladder`: { level, due, last } (see due.js). Kept beside `ladder`,
  * which it never changes.
  */
 export const review = {

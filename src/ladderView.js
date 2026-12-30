@@ -3,7 +3,9 @@
 // here is timed. The logic is in ladder.js; the frame (cube, move bar, side
 // panel) is the one the drills use.
 import { DrillView } from './drills.js';
-import { Cube, invertAlg, parseAlg } from './cube.js';
+import { Cube, invertAlg, parseAlg, formatMove } from './cube.js';
+import { simplify } from './scramble.js';
+import { keyOf } from './choice.js';
 import { scrambleTo } from './solver.js';
 import { caseHelp } from './caseHelp.js';
 import { casePicture, chunksHtml } from './caseSheet.js';
@@ -17,6 +19,17 @@ const HELD = 'yellow on top, green facing you';
 const stageOf = (id) => STAGES.find((s) => s.id === id);
 const turns = (alg) => parseAlg(alg).length;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// A turn of the whole cube is part of some algorithms. The cube cannot report it, so it is said in words.
+const TILT = {
+  x: 'Tilt the whole cube away from you, so the front becomes the top.',
+  "x'": 'Tilt the whole cube back towards you.',
+};
+/** The whole-cube turn to make before the next move of a guide, in words; '' if there is none. */
+export function tiltWords(g) {
+  const turn = simplify(parseAlg(g.wholeCube())).map(formatMove).join(' ');
+  return turn ? TILT[turn] ?? `Turn the whole cube like the picture (${turn}).` : '';
+}
 
 /** Clean runs in a row as dots. */
 export const pipsHtml = (n, of) => `<span class="pips" aria-label="${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -42,7 +55,7 @@ export class LadderView extends DrillView {
   open(c, opts = {}) {
     this.case = c;
     this.help = caseHelp(c);
-    this.p = new Practice(c, this.help, { progress: ladder.get(c.id), onSave: (progress) => ladder.set(c.id, progress), today: dayOf, ...opts });
+    this.p = new Practice(c, this.help, { progress: ladder.get(keyOf(c)), onSave: (progress) => ladder.set(keyOf(c), progress), today: dayOf, ...opts });
     this.$('name').textContent = this.heading(c);
     this.go(this.p.stage);
   }
@@ -213,7 +226,9 @@ export class LadderView extends DrillView {
       buttons = this.handsButtons();
     } else { // run
       const help = p.help(), fixing = g.stack.length > 0, at = g.index + 1;
-      const good = p.ticked ? 'Good hold. ' : '';
+      // A tilt of the whole cube is said wherever the moves are shown or named; from the picture alone it is part of what is remembered.
+      const tilt = tiltWords(g), lead = tilt && (help.arrows || p.stage === 'names') ? `${tilt} ` : '';
+      const good = `${p.ticked ? 'Good hold. ' : ''}${lead}`;
       if (p.inParts()) {
         const seg = p.seg(), ch = h.chunks[seg.part], done = g.index - seg.from;
         const start = h.chunks.slice(0, seg.part).reduce((n, x) => n + turns(x.moves), 0);
@@ -233,7 +248,7 @@ export class LadderView extends DrillView {
       } else if (p.stage === 'picture') {
         const [n, of] = p.count();
         label = blind ? `${c.name} · from the picture` : p.inHands ? 'From the picture · in your hands' : `From the picture · ${n} of ${of} clean runs`;
-        status = fixing ? fixWords : help.arrows ? 'Here is this part. It hides again when the part is done.'
+        status = fixing ? fixWords : help.arrows ? `${lead}Here is this part. It hides again when the part is done.`
           : `${good}Nothing but the picture now. Stuck? Wait a moment, or press Hint.`;
         body = `<div class="hold-check">${casePicture(c, h)}<div>${blind ? `<b>${c.name}</b>` : pipsHtml(n, of)}
           <div class="chunks">${chunksHtml(h.chunks, at, { only: (i) => i === help.letters })}</div></div></div>`;
@@ -241,7 +256,7 @@ export class LadderView extends DrillView {
       } else if (p.stage === 'names') {
         const [n, of] = p.count();
         label = `Names only · ${n} of ${of} clean runs`;
-        status = fixing ? fixWords : help.arrows ? 'Here are the letters of this part. They hide again when the part is done.'
+        status = fixing ? fixWords : help.arrows ? `${lead}Here are the letters of this part. They hide again when the part is done.`
           : `${good}The letters are hidden. Go by the names of the parts.`;
         body = chunksHtml(h.chunks, at, { letters: (i) => i === help.letters });
         bodyClass.push('chunks');

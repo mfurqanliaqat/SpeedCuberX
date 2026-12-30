@@ -4,6 +4,7 @@
 import { llSvg } from './net.js';
 import { ladder, review } from './store.js';
 import { dayOf, nudged } from './due.js';
+import { keyOf } from './choice.js';
 import { pipsHtml } from './ladderView.js';
 import { ROUND, TURNS, turnWords, quizPool, buildRound, caseFeedback, holdFeedback, roundResult, turned } from './quiz.js';
 
@@ -28,7 +29,7 @@ export class QuizView {
 
   start() {
     const rungs = ladder.all(), pool = quizPool(rungs);
-    this.filled = pool.some((c) => !rungs[c.id]?.hands && !rungs[c.id]?.done?.length);
+    this.filled = pool.some((c) => !rungs[keyOf(c)]?.hands && !rungs[keyOf(c)]?.done?.length);
     this.round = buildRound(pool);
     this.answers = [];
     this.at = 0;
@@ -62,9 +63,9 @@ export class QuizView {
 
   /** A wrong answer about a case that is in the hands: it comes back in the daily practice tomorrow at the latest. */
   missed(c) {
-    const hands = ladder.get(c.id)?.hands;
+    const hands = ladder.get(keyOf(c))?.hands;
     if (!hands) return;
-    review.set(c.id, nudged(review.get(c.id), hands, dayOf()));
+    review.set(keyOf(c), nudged(review.get(keyOf(c)), hands, dayOf()));
     this.sooner.add(c);
   }
 

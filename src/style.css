@@ -524,6 +524,20 @@ table.solves { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 .sheet-extra { display: grid; gap: 6px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
 .sheet-extra p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .sheet-extra b { margin-right: 8px; font: 800 11px var(--display); text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+/* The algorithms a case offers: folded away under the explanation, so it stays out of the way. */
+.alg-choice { margin-top: 12px; }
+.alg-choice summary { display: inline-block; cursor: pointer; font: 800 12px var(--display); color: var(--text-muted); list-style: none; }
+.alg-choice summary::-webkit-details-marker { display: none; }
+.alg-choice summary::after { content: ' ›'; }
+.alg-choice[open] summary::after { content: ' ‹'; }
+.alg-choice summary:hover { color: var(--text-secondary); }
+.alg-choice .pick-list { margin-top: 8px; max-width: 62ch; }
+.alg-choice .pick b { display: flex; align-items: center; gap: 8px; }
+.alg-choice .pick em { padding: 1px 8px; border-radius: 999px; background: var(--blue); color: #fff; font: 800 10px var(--display); font-style: normal; text-transform: uppercase; letter-spacing: .06em; }
+.alg-choice .pick code { font-size: 13px; user-select: text; overflow-wrap: anywhere; }
+.alg-choice .pick span { line-height: 1.4; }
+.alg-choice .pick:disabled { cursor: default; }
+.alg-choice > p { margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
 .k0 { --k: var(--blue-lip); } .k1 { --k: var(--green-lip); } .k2 { --k: var(--gold-lip); } .k3 { --k: var(--red); } .k4 { --k: #9b6bdf; } .k5 { --k: var(--phase-oll); }
 .chunks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .chunk { display: flex; flex-direction: column; gap: 3px; max-width: 190px; padding: 6px 10px 5px; border-radius: 12px; border: 2px solid transparent; border-bottom: 3px solid var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); }

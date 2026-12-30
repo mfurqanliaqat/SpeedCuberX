@@ -17,6 +17,7 @@ import { simplify } from './scramble.js';
 import { LL_GOALS } from './algCase.js';
 import { holdTurn, holdsOf, setupAlg } from './ladder.js';
 import { dueDay, isDue, reviewed } from './due.js';
+import { keyOf } from './choice.js';
 
 export const FRESH_SHARE = 0.6; // of the time, for the new case, while reviews are waiting
 const VARIANTS = 6; // ways round the same chain can sit: the shortest setup wins
@@ -29,23 +30,24 @@ const shuffled = (list, random) => {
 
 /**
  * What a session today would hold. `path` is the cases in learning order,
- * `rungs` the ladder progress and `reviews` the review data, both per case id.
+ * `rungs` the ladder progress and `reviews` the review data, both per
+ * algorithm of a case (keyOf).
  * @returns {{fresh: object|null, due: object[], hands: object[]}} the next new
  * case, the cases due (longest overdue first), and every case in the hands
  */
 export function planDay({ path, rungs = {}, reviews = {}, today }) {
-  const hands = path.filter((c) => rungs[c.id]?.hands);
-  const day = (c) => dueDay(reviews[c.id], rungs[c.id].hands);
-  const due = hands.filter((c) => isDue(reviews[c.id], rungs[c.id].hands, today))
+  const hands = path.filter((c) => rungs[keyOf(c)]?.hands);
+  const day = (c) => dueDay(reviews[keyOf(c)], rungs[keyOf(c)].hands);
+  const due = hands.filter((c) => isDue(reviews[keyOf(c)], rungs[keyOf(c)].hands, today))
     .map((c, i) => [c, i]).sort(([a, i], [b, j]) => day(a).localeCompare(day(b)) || i - j).map(([c]) => c);
-  return { fresh: path.find((c) => !rungs[c.id]?.hands) ?? null, due, hands };
+  return { fresh: path.find((c) => !rungs[keyOf(c)]?.hands) ?? null, due, hands };
 }
 
 /** One case from each step, in the order of a solve: the first of `cases` for each. */
 export const chainOf = (cases) => LL_GOALS.map((g) => cases.find((c) => c.goal === g)).filter(Boolean);
 
-const holdCount = new Map();
-const holds = (c) => holdCount.get(c.id) ?? holdCount.set(c.id, holdsOf(c).length).get(c.id);
+const holdCount = new Map(); // by goal and algorithm: a case held another way has other holds
+const holds = (c) => { const k = `${c.goal} ${c.alg}`; return holdCount.get(k) ?? holdCount.set(k, holdsOf(c).length).get(k); };
 
 /**
  * How each case of a chain sits: turns of the top away from its picture.

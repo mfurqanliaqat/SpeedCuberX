@@ -363,7 +363,7 @@ if (cfg.autoConnect && window.native) connect(true);
 if (import.meta.env.DEV) {
   let t = 0;
   window.__debug = {
-    session, link, learn,
+    session, link, learn, drills: drillViews,
     fakeCube() {
       link.conn = { deviceName: 'Test cube', sendCubeCommand: async () => {}, disconnect: async () => {} };
       link.onStatus({ state: 'connected', name: 'Test cube' });

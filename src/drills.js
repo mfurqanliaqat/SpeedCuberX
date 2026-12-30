@@ -6,7 +6,8 @@ import { TRIGGERS } from './algs.js';
 import { METHODS, allSets, casesOf } from './methods.js';
 import { caseSvg } from './net.js';
 import { caseHelp } from './caseHelp.js';
-import { casePicture, sheetHtml } from './caseSheet.js';
+import { casePicture, sheetHtml, choiceHtml } from './caseSheet.js';
+import { timesKeyOf, baseOf } from './choice.js';
 import { fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { movesHtml, glow, clockLoop, held, cubeNames, restView, restText, fixesOf } from './ui.js';
@@ -344,6 +345,21 @@ export class AlgDrill extends DrillView {
     this.toReady();
   }
 
+  /**
+   * Coming back to the page: if another algorithm was picked for the case at
+   * hand meanwhile (on the Learn page), carry on with that one, set up afresh.
+   */
+  show() {
+    const now = this.started && this.phase !== 'running' && this.case
+      && this.pool(true).find((a) => baseOf(a) === baseOf(this.case) && a.set === this.case.set);
+    if (now && now.alg !== this.case.alg) {
+      this.case = now;
+      this.result = null;
+      this.nextCase(true);
+    }
+    super.show();
+  }
+
   reset() {
     this.opts = drills.get('alg-opts', { sets: BEGINNER_SETS, learnedOnly: false, showAlg: true });
     if (!this.opts.sets?.some((id) => SETS.some((s) => s.id === id))) { // older choice, by 2-look step
@@ -394,6 +410,7 @@ export class AlgDrill extends DrillView {
         <div><small>${c.set}${c.group ? ` · ${c.group}` : ''}</small><h2>${c.name}</h2>
           <code>${c.alg}</code><span class="muted">${h.turns} turns</span></div></header>
       ${sheetHtml(h)}
+      ${choiceHtml(c, { fixed: true })}
       ${part('When it comes up', `<p>${h.when}</p>`)}
       ${part('Tips', h.tips.length ? `<ul>${h.tips.map((t) => `<li>${t}</li>`).join('')}</ul>` : '')}
       ${part('Finger tricks inside', !h.own && h.tricks.length ? `<ul>${h.tricks.map((t) => `<li><b>${t.name}</b> <code>${t.alg}</code>${t.wide ? ' <span class="muted">with a two-layer turn</span>' : ''}</li>`).join('')}</ul>` : '')}
@@ -527,8 +544,9 @@ export class AlgDrill extends DrillView {
       this.turnCount++;
       if (stepDone(cube, this.case.goal)) {
         const time = tsOf(e) - this.startT;
-        const times = drills.get('alg-times', {});
-        times[this.case.id] = [...(times[this.case.id] || []), time].slice(-20);
+        // Kept per algorithm: two algorithms for one case never share their times.
+        const times = drills.get('alg-times', {}), key = timesKeyOf(this.case);
+        times[key] = [...(times[key] || []), time].slice(-20);
         drills.set('alg-times', times);
         this.result = { name: this.case.name, time, moves: this.turnCount };
         game.algCase(this.case.name);
@@ -596,7 +614,7 @@ export class AlgDrill extends DrillView {
 
     const times = drills.get('alg-times', {}), done = learned.all();
     const row = (a) => {
-      const t = times[a.id] || [];
+      const t = times[timesKeyOf(a)] || [];
       const avg = t.length ? t.reduce((x, y) => x + y, 0) / t.length : null;
       return `<li class="${a.id === c.id ? 'on' : ''}" data-case="${a.id}" title="Practise this case">${caseSvg(new Cube().apply(invertAlg(a.alg)).toString(), a.kind)}
         <b>${a.name}</b><span>${[avg != null ? `avg ${fmt(avg)} · ${t.length}×` : '', done.has(a.id) ? 'learned' : ''].filter(Boolean).join(' · ')}</span></li>`;
