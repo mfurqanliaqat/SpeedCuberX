@@ -3,6 +3,7 @@
 // card of Case training both draw it from here; the texts are in caseHelp.js.
 import { Cube, invertAlg, parseAlg } from './cube.js';
 import { caseSvg, llSvg } from './net.js';
+import { algChoices } from './caseHelp.js';
 
 const stateOf = (c) => new Cube().apply(invertAlg(c.alg)).toString();
 
@@ -54,6 +55,25 @@ export function chunksHtml(chunks, at = 0, { letters = () => true, only = () => 
 export function movesByPart(chunks, at = 0) {
   return layout(chunks).map((p) => p.moves.split(' ').map((m, i) =>
     `<span class="k${p.colour} ${p.from + i + 1 === at ? 'on' : ''}">${m}</span>`).join(' ')).join(' ');
+}
+
+/**
+ * The algorithms a case offers, folded away until asked for: each with its
+ * label, its moves and why to pick it, the one in use marked. A press on one
+ * (`data-pick`) is for the page to act on; with `fixed` they are only shown.
+ * Nothing for a case with one algorithm.
+ */
+export function choiceHtml(c, { open = false, fixed = false } = {}) {
+  const list = algChoices(c);
+  if (!list) return '';
+  const used = list.find((o) => o.on);
+  const row = (o) => `<button type="button" class="pick ${o.on ? 'on' : ''}" data-pick="${o.pick}" aria-pressed="${o.on}" ${fixed ? 'disabled' : ''}>
+        <b>${o.label}${o.on ? '<em>In use</em>' : ''}</b><code>${o.alg}</code><span>${o.why}</span></button>`;
+  return `<details class="alg-choice" ${open ? 'open' : ''}>
+      <summary>${used.pick ? `Algorithm in use: ${used.label}` : list.length > 2 ? 'Other algorithms for this case' : 'Another algorithm for this case'}</summary>
+      <div class="pick-list">${list.map(row).join('')}</div>
+      <p>${fixed ? 'To switch, open this case on the Learn page.' : 'Practice and times are kept for each algorithm on its own. Switch back and they are there again.'}</p>
+    </details>`;
 }
 
 /** The explanation of a case, in the order it is used at the cube. `h` is its caseHelp. */

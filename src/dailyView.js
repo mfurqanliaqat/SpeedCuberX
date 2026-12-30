@@ -4,7 +4,8 @@
 // daily.js. Nothing is timed: the minutes are only how long it goes on.
 import { LadderView } from './ladderView.js';
 import { Daily, planDay } from './daily.js';
-import { PATH } from './path.js';
+import { learnPath } from './path.js';
+import { keyOf } from './choice.js';
 import { STAGES } from './ladder.js';
 import { ladder, review, daily as lastDay } from './store.js';
 import { dayOf, addDays, daysBetween } from './due.js';
@@ -35,7 +36,7 @@ export class DailyView extends LadderView {
     this.said = '';
     this.runs = 0;
     this.freshSeen = false;
-    this.freshFrom = fresh ? rungWords(ladder.get(fresh.id)) : '';
+    this.freshFrom = fresh ? rungWords(ladder.get(keyOf(fresh))) : '';
     this.advance();
   }
 
@@ -59,7 +60,7 @@ export class DailyView extends LadderView {
     if (step.kind === 'review') {
       if (step.ready) this.said = this.said ? `${this.said} The next case is on your cube already. Look at the top again.` : 'A case you know is on your cube already. Look at the top.';
       // A copy of the ladder progress: a review never changes what the ladder has kept.
-      return this.open(step.c, { progress: { ...ladder.get(step.c.id) }, onSave: () => {}, once: true, blind: true, route: () => d.route() });
+      return this.open(step.c, { progress: { ...ladder.get(keyOf(step.c)) }, onSave: () => {}, once: true, blind: true, route: () => d.route() });
     }
     this.freshSeen = true;
     if (was?.kind === 'new' && this.case === step.c) { // the same new case: one more run
@@ -74,8 +75,8 @@ export class DailyView extends LadderView {
     const p = this.p, d = this.daily, c = this.case;
     this.runs++;
     if (d.now.kind === 'review') {
-      const kept = d.record(c, p.last.clean, review.get(c.id), dayOf());
-      if (kept) review.set(c.id, kept);
+      const kept = d.record(c, p.last.clean, review.get(keyOf(c)), dayOf());
+      if (kept) review.set(keyOf(c), kept);
       this.said = p.last.clean ? `That was ${c.name}. Clean.` : `That was ${c.name}. It had help, so it comes back ${d.free ? 'another time' : 'tomorrow'}.`;
     } else this.said = `${super.lastLine()} Now the ones you know.`;
     this.advance();
@@ -96,10 +97,10 @@ export class DailyView extends LadderView {
   finish(why = this.daily.over) {
     const d = this.daily, today = dayOf(), rungs = ladder.all();
     this.player.stop();
-    const fresh = this.freshSeen ? { c: d.fresh, now: rungWords(rungs[d.fresh.id]) } : null;
+    const fresh = this.freshSeen ? { c: d.fresh, now: rungWords(rungs[keyOf(d.fresh)]) } : null;
     const practised = this.runs > 0 || (!!fresh && fresh.now !== this.freshFrom);
     if (practised && !d.free) lastDay.set({ day: today });
-    const tomorrow = planDay({ path: PATH, rungs, reviews: review.all(), today: addDays(today, 1) });
+    const tomorrow = planDay({ path: learnPath(), rungs, reviews: review.all(), today: addDays(today, 1) });
     this.finished = { why, fresh, practised, reviews: d.done, tomorrow, left: d.queue.length };
   }
 
@@ -144,7 +145,7 @@ export class DailyView extends LadderView {
   side() {
     const d = this.daily, now = d.now, over = !!this.finished;
     const row = (cls, name, note) => `<li class="${cls}"><i></i><span><b>${name}</b><small>${note}</small></span></li>`;
-    const fresh = d.fresh ? row(now?.kind === 'new' ? 'here' : !d.freshOpen ? 'done' : '', d.fresh.name, `New · ${rungWords(ladder.get(d.fresh.id))}`) : '';
+    const fresh = d.fresh ? row(now?.kind === 'new' ? 'here' : !d.freshOpen ? 'done' : '', d.fresh.name, `New · ${rungWords(ladder.get(keyOf(d.fresh)))}`) : '';
     const waiting = d.queue.length - (now?.kind === 'review' ? 1 : 0);
     const reviews = d.planned ? row(now?.kind === 'review' ? 'here' : !d.queue.length ? 'done' : '',
       d.free ? 'Cases you know' : 'Review', `${d.done.length} of ${d.planned} done${waiting > 0 && now?.kind === 'review' ? ` · ${waiting} to go` : ''}`) : '';

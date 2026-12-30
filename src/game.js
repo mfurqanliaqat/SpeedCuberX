@@ -3,6 +3,7 @@
 import { average, best, fullSolves, fmt } from './stats.js';
 import { drills, learned } from './store.js';
 import { OLL_EDGES, OLL_CORNERS, PLL_CORNERS, PLL_EDGES } from './algs.js';
+import { algsOf } from './choice.js';
 
 const KEY = 'game';
 const DAILY_GOAL = 10;
@@ -33,7 +34,8 @@ function streakOf(days) {
 }
 
 const fullBest = (list) => best(fullSolves(list));
-const countLearned = (algs) => { const s = learned.all(); return algs.filter((a) => s.has(a.id)).length; };
+// A case counts with whichever of its algorithms was marked learned (the A perm is kept under its own id).
+const countLearned = (algs) => { const s = learned.all(); return algs.filter((a) => algsOf(a).some((o) => s.has(o.id))).length; };
 const under = (ms) => (c) => { const b = fullBest(c.list); return b != null && b < ms; };
 
 /**

@@ -12,6 +12,7 @@
 // The four last-layer goals also go by number (0 to 3), the order they are done in.
 import { Cube, SLOTS, invertAlg } from './cube.js';
 import { SECTIONS, OLL_CORNERS, PLL_CORNERS, PLL_EDGES } from './algs.js';
+import { inUse } from './choice.js';
 
 export const LL_GOALS = ['oll-edges', 'oll', 'pll-corners', 'solved'];
 export const GOAL_DONE = { 'f2l': 'pair in its slot', 'oll-edges': 'yellow cross done', 'oll': 'yellow face done', 'pll-corners': 'corners in place', 'solved': 'cube solved' };
@@ -57,8 +58,8 @@ export function stepDone(cube, goal) {
 }
 
 const U_TURNS = ['', 'U', 'U2', "U'"];
-// The 2-look cases, each with its goal: what recognise() knows unless told otherwise.
-const BEGINNER = SECTIONS.flatMap((s, i) => s.algs.map((a) => ({ ...a, kind: s.kind, goal: LL_GOALS[i] })));
+// The 2-look cases with the algorithms in use, each with its goal: what recognise() knows unless told otherwise.
+const beginner = () => SECTIONS.flatMap((s, i) => s.algs.map((a) => ({ ...inUse(a), kind: s.kind, goal: LL_GOALS[i] })));
 // Yellow on top: `moves` as the cube reports them.
 const yellowUp = (cube, moves) => cube.clone().apply(`z2 ${moves} z2`);
 /** How many U turns away the cube is from having `step` finished, or -1. */
@@ -72,7 +73,7 @@ const turnsFrom = (cube, step) => U_TURNS.findIndex((u) => stepDone(yellowUp(cub
  * corner cycle, with only one A perm learned). Otherwise `{ error }`:
  * 'f2l', 'solved', 'turn' (only a U turn is left) or 'unknown'.
  */
-export function recognise(facelets, cases = BEGINNER) {
+export function recognise(facelets, cases = beginner()) {
   const cube = new Cube(facelets), p = cube.phases('U');
   if (p.solved) return { error: 'solved' };
   if (!p.f2l) return { error: 'f2l' };

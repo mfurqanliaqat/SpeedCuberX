@@ -10,6 +10,7 @@
 // here plus its algorithm file; the Learn and Training pages read this list.
 import { OLL_EDGES, OLL_CORNERS, PLL_CORNERS, PLL_EDGES } from './algs.js';
 import { F2L_FULL, OLL_FULL, PLL_FULL } from './cfopFull.js';
+import { inUse } from './choice.js';
 
 export const METHODS = [
   {
@@ -69,8 +70,18 @@ export const METHODS = [
   },
 ];
 
-/** Every case of a set, each with its group's (or the set's) goal, the set's kind, and the titles of its group and set. */
-export const casesOf = (set) => set.groups.flatMap((g) => g.algs.map((a) => ({ ...a, kind: set.kind, goal: g.goal ?? set.goal, group: g.title, groupId: g.id, set: set.title })));
+/**
+ * The groups of a set, each with its `cases`: every case with its group's (or the set's) goal, the set's kind, and
+ * the titles of its group and set. A case that offers more than one algorithm comes with the one in use (choice.js).
+ * This and `casesOf` are the only readers of the lists in the algorithm files: ask again after a pick has changed,
+ * nothing here is kept. `picks` is for tests; left out, it is what the user has picked.
+ */
+export const groupsOf = (set, picks) => set.groups.map((g) => ({
+  ...g, cases: g.algs.map((a) => ({ ...inUse(a, picks), kind: set.kind, goal: g.goal ?? set.goal, group: g.title, groupId: g.id, set: set.title })),
+}));
+
+/** Every case of a set, as `groupsOf` gives them. */
+export const casesOf = (set, picks) => groupsOf(set, picks).flatMap((g) => g.cases);
 
 export const method = (id) => METHODS.find((m) => m.id === id);
 export const allSets = (m = METHODS[0]) => m.steps.flatMap((s) => s.sets);

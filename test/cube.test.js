@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync, readdirSync } from 'node:fs';
 import Solver from '../src/vendor/cubejs.js';
 const { toKociembaFacelets } = createRequire(import.meta.url)('gan-web-bluetooth');
 import { Cube, SOLVED, SLOTS, invertAlg, parseAlg, formatMove } from '../src/cube.js';
-import { allSets, casesOf } from '../src/methods.js';
-import { caseHelp, groupHelp, tricksIn, trickName } from '../src/caseHelp.js';
+import { allSets, casesOf, groupsOf } from '../src/methods.js';
+import { caseHelp, groupHelp, tricksIn, trickName, algChoices } from '../src/caseHelp.js';
+import { useChoices, inUse, algsOf, keyOf, timesKeyOf, baseOf, MAIN_LABEL } from '../src/choice.js';
 import { SECTIONS, TRIGGERS } from '../src/algs.js';
 import { trainingScramble } from '../src/training.js';
 import { bestWhiteCross } from '../src/cross.js';
@@ -15,9 +17,9 @@ import { spokenMove, parseMove, MoveVoice } from '../src/speech.js';
 import { hold, frame, frontsFor, held, cubeNames, restView, solveView, validHold } from '../src/hold.js';
 import { scrambleTo } from '../src/training.js';
 import { Practice, STAGES, CLEAN_RUNS, NAMES_RUNS, PART_ROUNDS, STALL_MS, holdTurn, holdsOf, holdSay, setupAlg, ownSetup, flows, partPlan, flipNames } from '../src/ladder.js';
-import { chunksHtml, sheetHtml } from '../src/caseSheet.js';
+import { chunksHtml, sheetHtml, choiceHtml } from '../src/caseSheet.js';
 import { GAPS, reviewed, dueDay, isDue, nudged, addDays, daysBetween, dayOf } from '../src/due.js';
-import { PATH as LEARN_PATH, pathState } from '../src/path.js';
+import { PATH as LEARN_PATH, pathState, learnPath } from '../src/path.js';
 import { Daily, planDay, chainOf, chainSpins, chainState, chainAlg, onCube, FRESH_SHARE } from '../src/daily.js';
 import { ROUND, TURNS, turnWords, quizPool, question, turned, buildRound, caseFeedback, holdFeedback, roundResult } from '../src/quiz.js';
 import { holdTurns } from '../src/ladder.js';
@@ -432,7 +434,7 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
   const moves = (id) => by(id).alg.split(' ');
   // Does the algorithm finish its step when the top is turned `auf` times away from the picture?
   const worksFrom = (id, auf) => {
-    const c = by(id), end = new Cube(caseTarget(c.goal, c.alg, auf)).apply(`z2 ${c.alg} z2`);
+    const c = typeof id === 'string' ? by(id) : id, end = new Cube(caseTarget(c.goal, c.alg, auf)).apply(`z2 ${c.alg} z2`);
     return ['', 'U', 'U2', "U'"].some((u) => stepDone(end.clone().apply(`z2 ${u} z2`), c.goal));
   };
 
@@ -615,7 +617,8 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
     const fullById = new Map(sets.filter((x) => x.level === 'full').flatMap(casesOf).map((c) => [c.id, c]));
     const U4 = ['', 'U', 'U2', "U'"];
     const withAlts = beginner.filter((c) => c.alts);
-    assert.deepEqual(withAlts.map((c) => [c.id, c.alts.map((x) => x.label).join()]), [['oll-antisune', 'Left-hand mirror'], ['oll-h', 'Faster'], ['pll-t', 'Faster']]);
+    assert.deepEqual(withAlts.map((c) => [c.id, c.alts.map((x) => x.label).join()]),
+      [['oll-line', 'Keeps the corners'], ['oll-l', 'Keeps the corners'], ['oll-antisune', 'Left-hand mirror'], ['oll-h', 'Faster'], ['pll-t', 'Faster']]);
     for (const c of withAlts) for (const alt of c.alts) {
       assert.ok(alt.alg !== c.alg && alt.label, c.id);
       // From the case as the main algorithm leaves it open (later steps scrambled), the alternative finishes the same step from some side.
@@ -626,7 +629,9 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
         assert.ok(ends.every((end) => end.phases('U').f2l), `${c.id}: ${alt.label} keeps the first two layers`);
       }
       if (c.kind === 'oll') { // the very same case: same yellow pattern, up to a turn of the top
-        const pattern = (alg) => U4.map((u) => { const f = new Cube().apply(`${invertAlg(alg)} ${u}`).toString(); return [...f].map((x) => +(x === 'U')).join(''); }).sort()[0];
+        // In the yellow cross step a case is its yellow edges and nothing else: the corners are whatever they are.
+        const part = c.goal === 'oll-edges' ? (f) => [1, 3, 4, 5, 7].map((i) => f[i]).join('') : (f) => f;
+        const pattern = (alg) => U4.map((u) => { const f = new Cube().apply(`${invertAlg(alg)} ${u}`).toString(); return [...part(f)].map((x) => +(x === 'U')).join(''); }).sort()[0];
         assert.equal(pattern(alt.alg), pattern(c.alg), `${c.id}: ${alt.label} is the same case`);
         assert.ok(!alt.id, `${c.id}: same case, same id`);
       } else { // another case that finishes the same step: it must be the full set's case of that id, move for move
@@ -737,7 +742,7 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
 
   /** A Practice with a model cube under it. `spin` is the top position every setup of a fading stage ends on. */
   const rig = (id, progress, spin = 1) => {
-    const c = by(id), saved = [];
+    const c = typeof id === 'string' ? by(id) : id, saved = [];
     const p = new Practice(c, caseHelp(c), { progress, random: () => spin / 4, today: () => '2026-01-02', onSave: (x) => saved.push(JSON.parse(JSON.stringify(x))) });
     const cube = new Cube();
     let now = 1000;
@@ -1254,6 +1259,536 @@ test('recognise: with the full sets picked, finds full OLL and PLL cases', () =>
     const res = roundResult(round, [{ caseRight: true, holdRight: true }, { caseRight: false, holdRight: true }, { caseRight: true, holdRight: false }, { caseRight: true, holdRight: true }]);
     assert.deepEqual([res.clean, res.of, res.again.map((c) => c.id).sort().join()], [2, 4, 'oll-line,oll-sune']);
   });
+
+  // ---- A second algorithm for a case: explained, resolved in one place, progress and times kept apart ----
+  const beginnerSets = sets.filter((x) => x.level === 'beginner');
+  /** The 16 cases with these picks: what the app works with once the user has picked. */
+  const withPicks = (picks) => beginnerSets.flatMap((x) => casesOf(x, picks));
+  // Every alternative as the case in use: [the case as written, the alternative, the case with it picked].
+  const ALT_CASES = beginner.filter((c) => c.alts).flatMap((c) => c.alts.map((a) => [c, a, withPicks({ [c.id]: a.key }).find((x) => x.base === c.id)]));
+  const alt = (id) => ALT_CASES.find(([c]) => c.id === id)[2];
+  const ALL_ALTS = Object.fromEntries(ALT_CASES.map(([c, a]) => [c.id, a.key]));
+  const view = (c, turn = '') => seen(new Cube().apply(`${invertAlg(c.alg)} ${turn}`).toString());
+  const cornerStickers = (f) => { const v = seen(f); return [0, 2, 6, 8].map((i) => v.U[i]).join('') + SIDES4.map((x) => v[x][0] + v[x][2]).join(''); };
+
+  test('choice: with nothing picked every case is on its main algorithm, exactly as before', () => {
+    assert.deepEqual(withPicks({}), beginner);
+    assert.deepEqual(learnPath({}), LEARN_PATH);
+    assert.deepEqual(learnPath().map((c) => [c.id, c.alg]), LEARN_PATH.map((c) => [c.id, c.alg]));
+    for (const c of beginner) {
+      assert.deepEqual([keyOf(c), timesKeyOf(c) === c.id || c.id === 'oll-h', baseOf(c)], [c.id, true, c.id], `${c.id}: kept under its own id`);
+      assert.equal(!!c.options, !!c.alts, `${c.id}: something to pick only where there is a second algorithm`);
+      if (c.options) assert.deepEqual([c.pick, c.options[0].alg, c.options[0].label], ['', c.alg, MAIN_LABEL]);
+    }
+    // A pick that is not there (an older or newer version wrote it) falls back to the main algorithm.
+    assert.deepEqual(withPicks({ 'oll-h': 'nonsense', 'oll-pi': 'fast', nothing: 'x' }), beginner);
+    // The full sets have nothing to pick and never follow a pick, also where they share an id with a 2-look case.
+    const fullSets = sets.filter((x) => x.level === 'full');
+    assert.deepEqual(fullSets.flatMap((x) => casesOf(x, ALL_ALTS)), fullSets.flatMap((x) => casesOf(x)));
+    assert.ok(fullSets.flatMap((x) => casesOf(x, ALL_ALTS)).every((c) => !c.options && !c.pick && keyOf(c) === c.id && timesKeyOf(c) === c.id));
+  });
+
+  test('choice: a pick changes the algorithm of that case and of no other, and where its progress and times are kept', () => {
+    const got = (c) => [c.id, c.name, c.alg, c.pick, keyOf(c), timesKeyOf(c), baseOf(c)];
+    assert.deepEqual(got(alt('oll-line')), ['oll-line', 'Line', "R U R' U' M' U R U' r'", 'corners', 'oll-line~corners', 'oll-line~corners', 'oll-line']);
+    assert.deepEqual(got(alt('oll-l')), ['oll-l', 'L shape', "r U R' U' M U R U' R'", 'corners', 'oll-l~corners', 'oll-l~corners', 'oll-l']);
+    assert.deepEqual(got(alt('oll-antisune')), ['oll-antisune', 'Antisune', "L' U' L U' L' U2 L", 'left', 'oll-antisune~left', 'oll-antisune~left', 'oll-antisune']);
+    // H: the times kept under the case id were made with the 11-move algorithm, the main one until version 1.4.0.
+    assert.deepEqual(got(alt('oll-h')), ['oll-h', 'H', "R U R' U R U' R' U R U2 R'", 'fast', 'oll-h~fast', 'oll-h', 'oll-h']);
+    assert.deepEqual([keyOf(by('oll-h')), timesKeyOf(by('oll-h'))], ['oll-h', 'oll-h~main']);
+    // Headlights: the A perm is another case that finishes the same step, kept under its own id as it was before 1.4.0.
+    assert.deepEqual(got(alt('pll-t')), ['pll-a', 'Headlights (A perm)', "x R' U R' D2 R U' R' D2 R2 x'", 'a', 'pll-a', 'pll-a', 'pll-t']);
+    for (const [c, a, picked] of ALT_CASES) {
+      const path = withPicks({ [c.id]: a.key }), i = beginner.indexOf(c);
+      assert.deepEqual(path[i], picked, `${c.id}: it keeps its place on the path`);
+      assert.deepEqual(path.filter((x, k) => k !== i), beginner.filter((x, k) => k !== i), `${c.id}: every other case is untouched`);
+      assert.deepEqual([picked.alg, picked.kind, picked.goal, picked.groupId, picked.sub], [a.alg, c.kind, c.goal, c.groupId, c.sub]);
+      assert.deepEqual(picked.options, c.options, `${c.id}: the same things to pick from`);
+      assert.notEqual(keyOf(picked), keyOf(c));
+      assert.notEqual(timesKeyOf(picked), timesKeyOf(c));
+    }
+    // No two algorithms anywhere on the path share a place for their progress or their times.
+    const options = beginner.flatMap((c) => algsOf(c));
+    assert.equal(options.length, 16 + 5);
+    assert.equal(new Set(options.map((o) => o.key)).size, options.length);
+    assert.equal(new Set(options.map((o) => o.timesKey)).size, options.length);
+    assert.deepEqual(inUse(SECTIONS[1].algs[2], { 'oll-h': 'fast' }).alg, alt('oll-h').alg);
+  });
+
+  test('alternatives: each one is explained for its own algorithm, in plain words, with parts that join up', () => {
+    assert.equal(ALT_CASES.length, 5);
+    for (const [c, a, picked] of ALT_CASES) {
+      const h = caseHelp(picked), main = caseHelp(c), note = `${c.id} (${a.label})`;
+      assert.ok(h.own, `${note} has texts written for its algorithm`);
+      assert.equal(h.chunks.map((p) => p.moves).join(' '), a.alg, `${note}: the parts join back to exactly the algorithm`);
+      assert.ok(h.chunks.length >= 2 && h.chunks.every((p) => p.name), `${note}: parts are named`);
+      for (const k of ['spot', 'hold', 'story']) assert.ok(h[k].length > 10, `${note}: ${k}`);
+      assert.equal(h.spot, main.spot, `${note}: spotted the same way, whichever algorithm is used`);
+      assert.ok(h.story !== main.story && h.chunks.map((p) => p.moves).join() !== main.chunks.map((p) => p.moves).join(), `${note}: its own story and parts`);
+      assert.ok(h.mark.length && h.mark.every((m) => /^(U[0-8]|[FRBL][0-2])$/.test(m)), `${note}: marked stickers`);
+      if (c.kind === 'oll') for (const m of h.mark) assert.equal(view(picked)[m[0]][m[1]], 'U', `${note}: ${m} is yellow`);
+      const choices = algChoices(picked);
+      assert.deepEqual(choices.map((o) => [o.label, o.on]), [[MAIN_LABEL, false], [a.label, true]]);
+      assert.deepEqual(algChoices(c).map((o) => o.on), [true, false]);
+      for (const text of [h.twin, h.hold, h.story, h.from, h.tip, h.after, ...choices.map((o) => o.why)]) assert.ok(!/[—–;]/.test(text) && !/undefined/.test(text), `${note}: plain wording`);
+      assert.ok(choices.every((o) => o.why.length > 20), `${note}: each algorithm says why to pick it`);
+      assert.ok(!/video|channel|J ?Perm/i.test(JSON.stringify([h, choices])), `${note}: nobody is named`);
+      // The same explanation whether the pick comes from the user or from a test.
+      assert.deepEqual(caseHelp(picked), caseHelp(withPicks(ALL_ALTS).find((x) => x.base === c.id)));
+    }
+    assert.equal(algChoices(by('oll-pi')), null);
+    // A full set that has the same algorithm under the same id is not the 2-look step: it keeps its own short help.
+    const full = sets.filter((x) => x.level === 'full').flatMap((x) => casesOf(x, ALL_ALTS));
+    const aa = full.find((c) => c.id === 'pll-a'), o57 = full.find((c) => c.id === 'oll-57'), o28 = full.find((c) => c.id === 'oll-28');
+    assert.ok(aa.alg === alt('pll-t').alg && !caseHelp(aa).own && !caseHelp(aa).chunks, 'full PLL Aa perm');
+    assert.ok(o57.alg === alt('oll-line').alg && o28.alg === alt('oll-l').alg, 'the corner-keeping Line and L are the full set\'s OLL 57 and OLL 28, move for move');
+    assert.ok(!caseHelp(o57).own && !caseHelp(o28).own);
+    assert.ok(caseHelp(full.find((c) => c.id === 'pll-t')).own, 'the full set\'s T perm is explained as before');
+  });
+
+  test('alternatives: every "hold it like this", every why-line and every story is true on the cube', () => {
+    const holds = (c) => [0, 1, 2, 3].filter((auf) => worksFrom(c, auf)).join('');
+    const turnsOf = (c) => caseHelp(c).turns, why = (c) => algChoices(c).find((o) => o.on).why;
+    const names = (c) => caseHelp(c).chunks.map((p) => p.name);
+    for (const [, , picked] of ALT_CASES) assert.ok(worksFrom(picked, 0), `${picked.id}: works as held in the picture`);
+
+    // Line that keeps the corners: flat like the main one, and either way round.
+    const line = alt('oll-line'), lv = view(line);
+    assert.ok(/flat, from left to right/.test(caseHelp(line).hold) && lv.U[3] === 'U' && lv.U[5] === 'U' && lv.U[1] !== 'U' && lv.U[7] !== 'U');
+    assert.equal(holds(line), '02');
+    // L that keeps the corners: held the other way round from the main one.
+    const el = alt('oll-l'), ev = view(el);
+    assert.ok(/at the back and on the left/.test(caseHelp(el).hold) && ev.U[1] === 'U' && ev.U[3] === 'U' && ev.U[5] !== 'U' && ev.U[7] !== 'U');
+    assert.ok(up('oll-l', 'U5', 'U7') && /held the other way round/.test(why(el)), 'the main L has them at the front and on the right');
+    assert.equal(holds(el), '0', 'one hold only');
+    // Both leave every corner exactly as it was, whatever the corners are; the main ones do not.
+    for (const c of [line, el]) {
+      assert.match(why(c), /^Leaves the corners alone, so you can read the corner case before you start\. Three turns longer, with a middle-layer turn/);
+      assert.equal(turnsOf(c) - turnsOf(by(c.id)), 3, `${c.id}: three turns longer`);
+      assert.ok(/M/.test(c.alg) && /corners are just as they were/.test(caseHelp(c).after) && sheetHtml(caseHelp(c)).includes(caseHelp(c).after));
+      for (const corners of ['', ...SECTIONS[1].algs.map((x) => x.alg)]) for (const u of U4) {
+        const cube = new Cube().apply(`${invertAlg(corners)} ${u} ${invertAlg(c.alg)}`), before = cornerStickers(cube.toString());
+        cube.apply(c.alg);
+        assert.equal(cornerStickers(cube.toString()), before, `${c.id}: the corners stay`);
+        assert.ok([1, 3, 5, 7].every((i) => cube.toString()[i] === 'U'), `${c.id}: the yellow cross is made`);
+        const usual = new Cube().apply(`${invertAlg(corners)} ${u} ${invertAlg(by(c.id).alg)}`), was = cornerStickers(usual.toString());
+        assert.notEqual(cornerStickers(usual.apply(by(c.id).alg).toString()), was, `${c.id}: the main algorithm changes them`);
+      }
+      assert.equal(yellowCorners(view(c)).length, 4, `${c.id}: the picture shows all four corners yellow`);
+    }
+    // What their stories say: the middle layer goes up at the front and comes down again, alone one way and with the right side the other.
+    const sexy = "R U R' U'", back = "U R U' R'";
+    assert.equal(TRIGGERS.find((t) => t.alg === back).name, 'Reverse sexy');
+    assert.equal(new Cube().apply("M'").toString()[18 + 4], 'D', 'M\': the middle layer goes up at the front');
+    assert.equal(new Cube().apply('M').toString()[27 + 4], 'F', 'M: it goes down at the front');
+    assert.ok(same('r', "R M'") && same("r'", "R' M"), 'a two-layer turn of the right side takes the middle layer with it');
+    assert.equal(line.alg, `${sexy} M' ${back.replace(/R'$/, "r'")}`);
+    assert.equal(el.alg, `${sexy.replace(/^R/, 'r')} M ${back}`);
+    assert.deepEqual(names(line), ['Sexy move', 'Middle layer up', 'Wide reverse sexy']);
+    assert.deepEqual(names(el), ['Wide sexy move', 'Middle layer down', 'Reverse sexy']);
+    assert.equal(invertAlg(line.alg), el.alg, 'the L is the Line played backwards');
+    assert.deepEqual([...sexy.split(' ')].sort(), [...back.split(' ')].sort(), 'the same four turns in another order');
+
+    // Antisune with the left hand: Sune in a mirror.
+    const left = alt('oll-antisune'), av = view(left), sune = by('oll-sune');
+    assert.ok(yellowCorners(av).join() === '8' && av.F[0] === 'U', 'yellow corner front right, front left faces you');
+    assert.equal(holds(left), '0');
+    const mirror = (alg) => parseAlg(alg).map((m) => formatMove({ base: { R: 'L', L: 'R' }[m.base] ?? m.base, amount: 4 - m.amount })).join(' ');
+    assert.equal(mirror(sune.alg), left.alg, 'left for right, every turn the other way');
+    assert.deepEqual(caseHelp(left).chunks.map((p) => p.moves), caseHelp(sune).chunks.map((p) => mirror(p.moves)), 'the same parts as Sune, mirrored');
+    assert.deepEqual(names(left).map((n) => n.replace('left', 'right')), names(sune));
+    assert.ok(left.alg.split(' ').every((m) => 'LU'.includes(m[0])), 'only the left side and the top turn');
+    // Its look-alike: Sune turned so its yellow corner is at the front right shows yellow to the left, not towards you.
+    const st = U4.map((u) => view(sune, u)).find((v) => yellowCorners(v).join() === '8');
+    assert.ok(st.L[2] === 'U' && st.F[0] !== 'U' && /shows its yellow to the left, it is Sune/.test(caseHelp(left).twin));
+    // The pair: L' U' L parks the front-left pair on top; before the last turn it is back over its slot.
+    const pieces = (alg, ...slots) => { const f = new Cube().apply(alg).toString(); return slots.map((i) => f[i]).sort().join(''); };
+    const U = 0, R = 9, F = 18, L = 36;
+    assert.equal(pieces("L' U' L", U + 8, F + 2, R + 0), 'DFL', 'corner of the pair at the top front right');
+    assert.equal(pieces("L' U' L", U + 7, F + 1), 'FL', 'edge of the pair at the top front');
+    assert.equal(pieces("L' U' L U' L' U2", U + 6, F + 0, L + 2), 'DFL', 'corner back over the slot');
+    assert.equal(pieces("L' U' L U' L' U2", U + 3, L + 1), 'FL', 'edge back over the slot');
+    assert.match(why(left), /^The same moves as Sune, done with the left hand\./);
+
+    // The faster H: pairs left and right, Sune with four extra turns.
+    const h = alt('oll-h'), hv = view(h);
+    assert.ok(yellowCorners(hv).length === 0 && pairSides(hv).join() === 'R,L', 'pairs on the left and on the right');
+    assert.equal(holds(h), '02');
+    assert.ok(pairSides(view(by('oll-h'))).join() === 'F,B', 'the main H has them at the front and the back');
+    const s7 = sune.alg.split(' ');
+    assert.equal(h.alg, [...s7.slice(0, 4), 'R', "U'", "R'", 'U', ...s7.slice(4)].join(' '), 'Sune, with four extra turns in the middle');
+    assert.deepEqual(caseHelp(h).chunks.map((p) => p.moves.split(' ').length), [4, 4, 3]);
+    assert.ok(h.alg.split(' ').every((m) => 'RU'.includes(m[0])), 'only the right side and the top turn');
+    assert.equal(turnsOf(by('oll-h')) - turnsOf(h), 3);
+    assert.match(why(h), /^Three turns shorter, and only the right side and the top turn\./);
+
+    // The A perm: headlights at the back, three corners go round, the edges stay.
+    const a = alt('pll-t'), pv = view(a), tv = view(by('pll-t'));
+    assert.ok(lightSides(pv).join() === 'B' && caseHelp(a).hold === 'Headlights at the back.');
+    assert.equal(caseHelp(a).mark.map((m) => pv[m[0]][m[1]]).join(''), 'RR', 'the marked stickers are the headlights');
+    assert.equal(holds(a), '0', 'headlights at the back only');
+    assert.ok(pv.F[2] + pv.R[0] === 'BL' && pv.B[2] + pv.L[0] === 'RB' && pv.R[2] + pv.B[0] === 'FR', 'front right goes to the back left, back left to the back right, back right to the front right');
+    assert.equal(pv.F[0] + pv.L[2], 'FL', 'the front-left corner stays');
+    assert.ok(SIDES4.every((x) => pv[x][1] === x) && !SIDES4.every((x) => tv[x][1] === x), 'the edges stay where they are, which the T perm does not do');
+    assert.equal(turnsOf(by('pll-t')) - turnsOf(a), 5);
+    assert.match(why(a), /^Five turns shorter, and the edges stay where they are\. It starts by tilting the whole cube/);
+    // The tilt: x brings the front to the top and the top to the back; the algorithm undoes it at the end.
+    const tilted = new Cube().apply('x');
+    assert.ok(tilted.center('U') === 'F' && tilted.center('B') === 'U');
+    const m = a.alg.split(' ');
+    assert.ok(m[0] === 'x' && m.at(-1) === "x'" && m.slice(1, -1).every((t) => 'RUD'.includes(t[0])));
+    assert.deepEqual([m.filter((t) => t[0] === 'U').length, m.filter((t) => t === 'D2').length], [2, 2], 'one turn of the top and a half turn of the bottom, each done twice');
+    assert.ok(a.alg.split(' ').filter((t) => !'xU'.includes(t[0]) && t[0] !== 'D').every((t) => t[0] === 'R'));
+    assert.equal(caseHelp(by('pll-t')).twin, caseHelp(a).twin);
+  });
+
+  test('alternatives on the ladder: hold check, short setup, parts and the whole climb, for all five at all four positions', () => {
+    assert.deepEqual(ALT_CASES.filter(([, , c]) => ownSetup(c.alg)).map(([, , c]) => c.id), [], 'none of them is its own setup');
+    for (const [, a, c] of ALT_CASES) {
+      const note = `${c.id} (${a.label})`, h = caseHelp(c), count = (alg) => parseAlg(alg).length;
+      assert.equal(holdsOf(c).join(''), [0, 1, 2, 3].filter((auf) => worksFrom(c, auf)).join(''), `${note}: which holds are correct`);
+      for (let n = 0; n < 12; n++) {
+        const auf = n % 4, start = new Cube(caseTarget(c.goal, c.alg, auf)), turn = holdTurn(start.toString(), c);
+        assert.ok(U4.includes(turn), `${note} at ${auf}: the case is found`);
+        assert.equal(turn === '', holdsOf(c).includes(auf), `${note} at ${auf}: a tick exactly when the hold is correct`);
+        assert.ok(reached(heldRun(start, `${turn} ${c.alg}`), c.goal), `${note} at ${auf}: after "${holdSay(turn)}" the algorithm finishes the step`);
+        if (turn) assert.ok(!reached(heldRun(start, c.alg), c.goal), `${note} at ${auf}: no turn asked for when none is needed`);
+        // The hold of the main algorithm is checked by the main algorithm and the other way round: one case, two holds.
+        assert.ok(holdTurn(start.toString(), by(c.base)) !== null, `${note}: the main algorithm finishes the same step from some side`);
+      }
+      assert.equal(holdTurn(SOLVED, c), null);
+      // The short setup brings it back the asked way round, and the guided turns do it (a tilt of the whole cube included).
+      const done = heldRun(new Cube(caseTarget(c.goal, c.alg, 0)), c.alg);
+      assert.ok(flows(done.toString(), c) && holdTurn(done.toString(), c) === null, `${note}: step finished, case gone`);
+      for (let spin = 0; spin < 4; spin++) {
+        const setup = setupAlg(c, spin), back = heldRun(done, setup), turn = holdTurn(back.toString(), c);
+        assert.ok(count(setup) <= count(c.alg) + 1 && turn !== null, `${note}: ${setup}`);
+        assert.equal(turn === '', holdsOf(c).includes(spin), `${note}: it sits ${spin} turns from the picture`);
+        const cube = done.clone(), g = new AlgGuide(setup);
+        for (const [f, q] of reported(setup)) { cube.turn(f, q); g.push(f, q); }
+        assert.ok(g.done() && !g.mistakes && cube.toString() === back.toString(), `${note}: guided setup`);
+      }
+      // Part by part does the algorithm exactly once.
+      const plan = partPlan(h.chunks), start = new Cube().apply(`z2 ${invertAlg(c.alg)} z2`);
+      assert.equal(heldRun(start, plan.alg).toString(), heldRun(start, c.alg).toString(), `${note}: part by part ends where the algorithm ends`);
+      const g = new AlgGuide(plan.alg), live = start.clone();
+      for (const [f, q] of reported(plan.alg)) { live.turn(f, q); g.push(f, q); }
+      assert.ok(g.done() && !g.mistakes && reached(live, c.goal), `${note}: the guided turns follow the parts`);
+      // The demo's moves in the cube's own names solve its case.
+      assert.equal(new Cube().apply(`z2 ${invertAlg(c.alg)} z2`).apply(flipNames(c.alg)).toString(), SOLVED, note);
+      // The whole ladder on the model cube, whichever way round its setups end.
+      for (const spin of [0, 1, 2, 3]) {
+        const x = rig(c, { done: ['watch'] }, spin);
+        x.begin();
+        for (let n = 0; n < 2 + NAMES_RUNS + CLEAN_RUNS; n++) x.run();
+        x.run();
+        assert.ok(x.p.inHands && x.p.progress.done.length === STAGES.length, `${note} (${spin}): in the hands`);
+        assert.ok(reached(x.cube, c.goal), `${note}: step finished at the end`);
+      }
+    }
+    // The L that keeps the corners is found in its own hold: a wrong hold is told how to turn, and the main L's hold is not accepted.
+    const el = alt('oll-l'), r = rig(el, FADED, 2);
+    r.begin(); r.held(r.p.setup);
+    assert.deepEqual([r.p.phase, r.p.turn], ['hold', 'U2'], 'half way round from its picture: the edges sit front and right, where the main L wants them');
+    assert.equal(holdTurn(r.cube.toString(), by('oll-l')), '', 'that is the hold of the main L');
+    r.held('U2');
+    assert.ok(r.p.phase === 'run' && r.p.ticked);
+    r.held(el.alg);
+    assert.deepEqual([r.p.progress.picture, r.p.last.clean], [1, true]);
+    // The A perm: the tilt of the whole cube is not a turn the cube reports, and the run still counts.
+    const a = alt('pll-t'), ra = rig(a, FADED, 0);
+    ra.begin(); ra.ready();
+    assert.equal(ra.p.guide.wholeCube(), 'x', 'the tilt comes before the first turn');
+    assert.equal(ra.p.part(), 0);
+    ra.held(a.alg);
+    assert.deepEqual([ra.p.progress.picture, ra.p.last.clean, reached(ra.cube, 'pll-corners')], [1, true, true]);
+  });
+
+  test('choice: the quiz shows the algorithm in use: its picture, its hold, its marked stickers', () => {
+    let n = 0;
+    for (const [base, a, c] of ALT_CASES) {
+      const path = withPicks({ [base.id]: a.key });
+      for (const spin of [0, 1, 2, 3]) for (const shift of c.kind === 'pll' ? [0, 1, 2, 3] : [0]) {
+        const q = question(c, spin, shift, path), note = `${c.id} (${a.label}) at ${spin}`, cube = new Cube().apply(`z2 ${q.moves} z2`).toString();
+        n++;
+        assert.equal(q.state, new Cube().apply(`${'U '.repeat(shift)}${invertAlg(a.alg)} ${'U '.repeat(spin)}`).toString(), `${note}: the picture is made from the algorithm in use`);
+        assert.deepEqual(path.filter((x) => holdTurn(cube, x) !== null).map((x) => x.id), [c.id], `${note}: the answer is this case and only this one`);
+        assert.deepEqual(q.choices.map((x) => x.id), path.filter((x) => x.goal === c.goal).map((x) => x.id));
+        assert.ok(q.choices.some((x) => x.id === c.id && x.alg === a.alg) && q.help.hold === caseHelp(c).hold);
+        assert.equal(q.help.hold !== caseHelp(base).hold, base.id !== 'oll-line', `${note}: held its own way (the Line lies flat for both)`);
+        assert.ok(SPOT[base.id](seen(q.state)), `${note}: "${q.help.spot}"`);
+        assert.ok(q.turns.length > 0);
+        for (const t of TURNS) {
+          const works = reached(new Cube().apply(`z2 ${q.moves} ${t} ${c.alg} z2`), c.goal);
+          assert.equal(q.turns.includes(t), works, `${note}: ${turnWords(t)}`);
+          assert.equal(holdFeedback(q, t).right, works);
+        }
+        for (const t of q.turns) {
+          const v = seen(turned(q, t));
+          assert.equal(holdFeedback(q, t).lines[0], q.help.hold);
+          if (c.kind === 'oll') assert.ok(q.help.mark.every((m) => v[m[0]][m[1]] === 'U'), `${note}: the marked stickers are yellow in the hold`);
+          if (base.id === 'oll-line') assert.equal(yellowEdges(v).join(), '3,5', `${note}: the line lies flat`);
+          if (base.id === 'oll-l') assert.equal(yellowEdges(v).join(), '1,3', `${note}: edges at the back and on the left`);
+          if (base.id === 'oll-antisune') assert.ok(v.U[8] === 'U' && v.F[0] === 'U', `${note}: corner front right, front left faces you`);
+          if (base.id === 'oll-h') assert.equal(pairSides(v).join(), 'R,L', `${note}: pairs left and right`);
+          if (base.id === 'pll-t') assert.equal(lightSides(v).join(), 'B', `${note}: headlights at the back`);
+        }
+        const yes = caseFeedback(q, c.id);
+        assert.ok(yes.right && yes.head === `Yes, ${c.name}.`);
+      }
+    }
+    assert.equal(n, 4 * 4 + 16);
+    assert.equal(caseFeedback(question(alt('pll-t'), 1, 0, withPicks({ 'pll-t': 'a' })), 'pll-y').head, 'Not this one. It is Headlights (A perm).');
+    // The pool goes by what was practised with the algorithm in use.
+    const rungs = { ...inHands('oll-line', 'oll-l', 'oll-h', 'pll-t'), 'oll-h~fast': { done: ['watch'] } };
+    const pool = (picks) => quizPool(rungs, withPicks(picks)).map((c) => keyOf(c)).join();
+    assert.equal(pool({}), 'oll-line,oll-l,oll-h,pll-t');
+    assert.equal(pool({ 'oll-h': 'fast', 'pll-t': 'a' }), 'oll-line,oll-l,oll-h~fast');
+    assert.equal(pool(ALL_ALTS), 'oll-h~fast,oll-line~corners,oll-l~corners,oll-dot', 'filled up from the start of the path');
+  });
+
+  test('choice: the daily practice plans and reviews the algorithm in use, from its own hold', () => {
+    Solver.initSolver();
+    const path = withPicks(ALL_ALTS), of = (id) => path.find((c) => baseOf(c) === id);
+    // What is in the hands with the main algorithms is not in the hands with the others, and is not due.
+    const mains = inHands('oll-line', 'oll-l', 'oll-antisune', 'oll-h', 'pll-t', 'pll-ua');
+    const plan = planDay({ path, rungs: mains, today: '2026-03-10' });
+    assert.deepEqual([plan.fresh.id, keyOf(plan.fresh), plan.due.map((c) => c.id).join(), plan.hands.length], ['oll-line', 'oll-line~corners', 'pll-ua', 1]);
+    const usual = planDay({ path: LEARN_PATH, rungs: mains, today: '2026-03-10' });
+    assert.deepEqual([usual.fresh.id, usual.due.map((c) => c.id).join()], ['oll-dot', 'oll-line,oll-l,oll-antisune,oll-h,pll-t,pll-ua']);
+    // A whole session with all five alternatives in the hands and due, among cases that have only one algorithm.
+    const due = ['oll-line', 'oll-antisune', 'pll-t', 'pll-ua', 'oll-l', 'oll-h', 'pll-y', 'oll-sune'].map(of);
+    assert.deepEqual(due.slice(0, 3).map((c) => c.alg), [alt('oll-line').alg, alt('oll-antisune').alg, alt('pll-t').alg]);
+    for (const seed of [1, 4]) {
+      const { log, d, cube } = playDay(due, { seed, otherHold: seed === 4 });
+      assert.deepEqual(log.map((x) => x.id).sort(), due.map((c) => c.id).sort(), 'every due case is reviewed once, by the algorithm in use');
+      assert.ok(d.over === 'all' && log.every((x) => x.kept.level === 1) && cube.phases('U').f2l);
+      if (seed !== 1) continue;
+      assert.equal(log.slice(0, 4).map((x) => x.id).join(), 'oll-line,oll-antisune,pll-a,pll-ua', 'they meet as in a solve');
+      assert.deepEqual(log.slice(1, 4).map((x) => x.setup), [0, 0, 0], 'and each one leaves the next on the cube');
+    }
+    // Each one of a chain is done from the hold the app points to, and leaves the next.
+    for (const chain of [['oll-line', 'oll-h', 'pll-t', 'pll-z'], ['oll-l', 'oll-antisune', 'pll-t'], ['oll-l', 'pll-t']].map((ids) => ids.map(of))) {
+      const spins = chainSpins(chain, seeded(3)), cube = new Cube(chainState(chain, spins));
+      chain.forEach((c) => {
+        assert.equal(onCube(cube.toString(), path)?.id, c.id);
+        cube.apply(`z2 ${holdTurn(cube.toString(), c)} ${c.alg} z2`);
+        assert.ok(reached(cube, c.goal), `${c.id}: finishes its step`);
+      });
+      const again = new Cube();
+      for (const [f, q] of reported(chainAlg(chain, spins))) again.turn(f, q);
+      assert.equal(onCube(again.toString(), path)?.id, chain[0].id, 'the chain without the solver');
+    }
+  });
+
+  test('choice: progress is kept per algorithm, nothing is lost by switching, and switching back restores it', () => {
+    const before = ['oll-line', 'oll-l', 'oll-dot', 'oll-sune', 'oll-antisune'];
+    const rungs = { ...inHands(...before, 'oll-h', 'pll-y', 'pll-t'), 'oll-pi': { done: ['watch', 'follow'] } };
+    const reviews = { 'oll-h': { level: 3, due: '2026-04-01', last: '2026-03-25' }, 'pll-t': { level: 2, due: '2026-03-09', last: '2026-03-05' } };
+    const frozen = JSON.stringify([rungs, reviews]);
+    const state = (picks, r = rungs) => { const s = pathState(r, learnPath(picks)); return { next: s.next && keyOf(s.next), hands: s.hands, of: (id) => s.cases.find((x) => x.c.base === id || x.c.id === id).state }; };
+    const day = (picks, today, r = rungs, rv = reviews) => { const p = planDay({ path: learnPath(picks), rungs: r, reviews: rv, today }); return [p.fresh && keyOf(p.fresh), p.due.map((c) => keyOf(c)).join()]; };
+    // As it was in 1.4.0.
+    const main = state({});
+    assert.deepEqual([main.next, main.hands, main.of('oll-h'), main.of('pll-t')], ['oll-pi', 8, 'hands', 'hands']);
+    assert.deepEqual(day({}, '2026-04-01'), ['oll-pi', 'oll-line,oll-l,oll-dot,oll-sune,oll-antisune,pll-y,pll-t,oll-h']);
+    // H switched to the faster algorithm: not in the hands with that one, so it is the next on the path and the new case of the day.
+    const fast = state({ 'oll-h': 'fast' });
+    assert.deepEqual([fast.next, fast.hands, fast.of('oll-h'), fast.of('oll-pi'), fast.of('pll-t')], ['oll-h~fast', 7, 'next', 'started', 'hands']);
+    assert.deepEqual(day({ 'oll-h': 'fast' }, '2026-04-01'), ['oll-h~fast', 'oll-line,oll-l,oll-dot,oll-sune,oll-antisune,pll-y,pll-t'], 'the review of the main H waits');
+    // Practised with it: in the hands on its own, with its own review dates. What the main algorithm earned is untouched.
+    const more = { ...rungs, 'oll-h~fast': { ...HANDS, hands: '2026-04-02' } }, moreReviews = { ...reviews, 'oll-h~fast': { level: 1, due: '2026-04-05', last: '2026-04-03' } };
+    const both = state({ 'oll-h': 'fast' }, more);
+    assert.deepEqual([both.next, both.hands, both.of('oll-h')], ['oll-pi', 8, 'hands']);
+    assert.ok(day({ 'oll-h': 'fast' }, '2026-04-05', more, moreReviews)[1].endsWith('oll-h~fast'));
+    assert.deepEqual([more['oll-h'], moreReviews['oll-h']], [rungs['oll-h'], reviews['oll-h']]);
+    // Switched back: the main H is in the hands as before, with the level and the date it had. That date has passed, so it is simply due.
+    const backAgain = state({}, more);
+    assert.deepEqual([backAgain.next, backAgain.hands, backAgain.of('oll-h')], ['oll-pi', 8, 'hands']);
+    assert.ok(day({}, '2026-04-06', more, moreReviews)[1].split(',').includes('oll-h') && !day({}, '2026-04-06', more, moreReviews)[1].includes('~'));
+    assert.deepEqual(reviewed(moreReviews['oll-h'], true, '2026-04-06'), { level: 4, due: '2026-04-20', last: '2026-04-06' }, 'and it goes on from the level it had');
+    // Headlights switched to the A perm: the case goes by the id pll-a, and so does everything kept for it.
+    const aPath = learnPath({ 'pll-t': 'a' }), i = LEARN_PATH.findIndex((c) => c.id === 'pll-t');
+    assert.deepEqual([aPath[i].id, aPath[i].name, keyOf(aPath[i]), aPath.length], ['pll-a', 'Headlights (A perm)', 'pll-a', 16]);
+    const a = state({ 'pll-t': 'a' });
+    assert.deepEqual([a.next, a.hands, a.of('pll-a')], ['oll-pi', 7, 'ahead'], 'not in the hands with the A perm, and its turn on the path comes after the cases before it');
+    assert.equal(day({ 'pll-t': 'a' }, '2026-03-10')[1], 'oll-line,oll-l,oll-dot,oll-sune,oll-antisune,pll-y', 'the T perm review waits while the A perm is in use');
+    // Progress kept under pll-a (made with the A perm) counts for it, and only for it.
+    const withA = state({ 'pll-t': 'a' }, { ...rungs, 'pll-a': HANDS });
+    assert.deepEqual([withA.hands, withA.of('pll-a')], [8, 'hands']);
+    assert.deepEqual([state({}, { ...rungs, 'pll-a': HANDS }).hands, state({}).of('pll-t')], [8, 'hands'], 'back on the T perm: as before');
+    assert.equal(day({}, '2026-03-10')[1].split(',').includes('pll-t'), true);
+    // Every switch and back, for all five: the path stands exactly where it stood.
+    for (const [c, alt1] of ALT_CASES) {
+      const there = pathState(rungs, learnPath({ [c.id]: alt1.key })), home = pathState(rungs, learnPath({}));
+      assert.equal(there.hands, home.hands - (rungs[c.id]?.hands ? 1 : 0), c.id);
+      assert.deepEqual(home.cases.map((x) => x.state), pathState(rungs, LEARN_PATH).cases.map((x) => x.state));
+    }
+    assert.equal(JSON.stringify([rungs, reviews]), frozen, 'looking never changes what is kept');
+  });
+
+  test('choice: Case training times are kept per algorithm, and the times from before go to the algorithm they were made with', () => {
+    // What 1.4.0 and the versions before it kept: one list per case id.
+    const old = { 'oll-h': [2100, 1900], 'oll-antisune': [1500], 'oll-line': [900, 950], 'pll-t': [3000], 'pll-a': [2500, 2400] };
+    const seenBy = (c, times = old) => times[timesKeyOf(c)] ?? [];
+    /** What Case training does when a timed run ends. */
+    const record = (times, c, t) => ({ ...times, [timesKeyOf(c)]: [...(times[timesKeyOf(c)] || []), t].slice(-20) });
+    assert.deepEqual(seenBy(by('oll-antisune')), [1500]);
+    assert.deepEqual(seenBy(alt('oll-antisune')), []);
+    assert.deepEqual([seenBy(by('oll-line')), seenBy(alt('oll-line')), seenBy(alt('oll-l'))], [[900, 950], [], []]);
+    // H: until 1.4.0 the 2-look H was the 11-move algorithm that is now the "Faster" one, so the old times are its times.
+    assert.deepEqual([seenBy(by('oll-h')), seenBy(alt('oll-h'))], [[], [2100, 1900]]);
+    // Headlights: the T perm keeps the times under pll-t, the A perm those under pll-a, as before 1.4.0.
+    assert.deepEqual([seenBy(by('pll-t')), seenBy(alt('pll-t'))], [[3000], [2500, 2400]]);
+    // A new time goes to the algorithm in use and to no other; switching back finds the old list as it was.
+    let times = old;
+    for (const [c, , picked] of ALT_CASES) {
+      const wasMain = seenBy(c, times), wasAlt = seenBy(picked, times);
+      times = record(times, picked, 1111);
+      assert.deepEqual([seenBy(c, times), seenBy(picked, times)], [wasMain, [...wasAlt, 1111]], c.id);
+      times = record(times, c, 2222);
+      assert.deepEqual([seenBy(c, times), seenBy(picked, times)], [[...wasMain, 2222], [...wasAlt, 1111]], c.id);
+    }
+    for (const [k, v] of Object.entries(old)) assert.deepEqual(times[k].slice(0, v.length), v, `${k}: nothing that was kept is lost or moved`);
+    // The full sets keep their times under the case id, as they always did.
+    for (const c of sets.filter((x) => x.level === 'full').flatMap((x) => casesOf(x, ALL_ALTS))) assert.equal(timesKeyOf(c), c.id);
+  });
+
+  test('choice: the list of algorithms on a case sheet', () => {
+    const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    assert.equal(choiceHtml(by('oll-pi')), '', 'nothing for a case with one algorithm');
+    const main = choiceHtml(by('oll-h')), fast = choiceHtml(alt('oll-h'), { open: true });
+    assert.ok(/<details class="alg-choice" >/.test(main) && /<details class="alg-choice" open>/.test(fast), 'folded away until asked for');
+    assert.match(text(main), /^Another algorithm for this case Standard In use F R U R' U' R U R' U' R U R' U' F' The easiest to remember: the Line, with the sexy move three times\. Faster R U R' U R U' R' U R U2 R' Three turns shorter, and only the right side and the top turn\. A little harder to remember\. Practice and times are kept for each algorithm on its own\. Switch back and they are there again\.$/);
+    assert.match(text(fast), /^Algorithm in use: Faster Standard F R U .* Faster In use R U R' U R U' R' U R U2 R'/);
+    assert.deepEqual([...main.matchAll(/data-pick="([^"]*)"/g)].map((m) => m[1]), ['', 'fast']);
+    assert.ok(!/disabled/.test(main) && (main.match(/In use/g) || []).length === 1);
+    const shown = choiceHtml(alt('pll-t'), { fixed: true });
+    assert.ok((shown.match(/disabled/g) || []).length === 2 && /To switch, open this case on the Learn page\./.test(shown) && !/Practice and times/.test(shown));
+    assert.match(text(shown), /Algorithm in use: Faster .* Faster In use x R' U R' D2 R U' R' D2 R2 x' Five turns shorter/);
+  });
+
+  test('choice: what the user picked is what every part of the app works with', () => {
+    // Nothing in the app keeps its own list of cases: they are asked for when needed, and the stored progress is never looked up by case id.
+    const src = Object.fromEntries(readdirSync(new URL('../src/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')]));
+    for (const [file, code] of Object.entries(src)) {
+      if (file !== 'path.js') assert.ok(!/\bPATH\b/.test(code), `${file} asks for the path in use, not the one with the main algorithms`);
+      assert.ok(!/\b(ladder|review)\.(get|set)\(\s*[\w.]*\bid\b/.test(code) && !/\b(rungs|reviews|times)\[[\w.]*\.id\]/.test(code), `${file}: progress and times are kept per algorithm`);
+      assert.ok(!/^(const|let|var|export const) [^=]*=[^;]*\bcasesOf\b/m.test(code) || file === 'methods.js' || file === 'path.js', `${file}: no list of cases made once and kept`);
+      // The lists of the algorithm files hold the main algorithms. Only methods.js reads the groups of a set, and hands out the cases in use.
+      if (file !== 'methods.js') assert.ok(!/\.groups\b/.test(code), `${file} takes its cases from casesOf or groupsOf`);
+    }
+    assert.ok(/timesKeyOf\(this\.case\)/.test(src['drills.js']) && /timesKeyOf\(a\)/.test(src['drills.js']) && /choiceHtml\(c, \{ fixed: true \}\)/.test(src['drills.js']));
+    assert.ok(/useChoices\(\(\) => picks\.all\(\)\)/.test(src['store.js']));
+    try {
+      let picks = {};
+      useChoices(() => picks);
+      const sets2 = () => allSets().filter((x) => x.level === 'beginner').flatMap((x) => casesOf(x));
+      const algOf = (id) => sets2().find((c) => c.base === id || c.id === id).alg;
+      for (const [c, a, picked] of ALT_CASES) {
+        picks = {};
+        assert.equal(algOf(c.id), c.alg);
+        picks = { [c.id]: a.key };
+        // Learn's cards and sheets, Case training's pool: the cases of the set, and of its groups.
+        assert.equal(algOf(c.id), a.alg, `${c.id}: the set has the algorithm in use`);
+        const group = allSets().flatMap((x) => groupsOf(x)).find((g) => g.id === c.groupId);
+        assert.deepEqual(group.cases.find((x) => x.base === c.id), picked, `${c.id}: so has its group on the Learn page`);
+        assert.equal(group.cases.length, group.algs.length);
+        // The path, and with it the daily practice and the quiz.
+        const now = learnPath().find((x) => x.base === c.id);
+        assert.deepEqual(now, picked);
+        assert.equal(pathState({}).cases.find((x) => x.c.base === c.id).c.alg, a.alg);
+        assert.equal(planDay({ path: learnPath(), rungs: { [keyOf(now)]: HANDS }, today: '2026-03-05' }).due[0].alg, a.alg);
+        assert.equal(quizPool({ [keyOf(now)]: HANDS }).find((x) => x.base === c.id).alg, a.alg);
+        const q = buildRound([now], seeded(2), 2)[0];
+        assert.ok(q.choices.some((x) => x.alg === a.alg) && !q.choices.some((x) => x.alg === c.alg), `${c.id}: the quiz offers the case as it is in use`);
+        // The practice ladder: set up, held and turned by this algorithm.
+        const r = rig(now, FADED, 0);
+        r.begin(); r.ready();
+        assert.equal(r.p.guide.steps.map((x) => x.label).join(' '), a.alg, `${c.id}: the ladder follows the algorithm in use`);
+        r.held(a.alg);
+        assert.equal(r.p.progress.picture, 1);
+        // Case training: the case is set up for this algorithm, done by it, and what the cube shows is recognised as it.
+        const start = new Cube(caseTarget(now.goal, now.alg, 1)), found = recognise(start.toString());
+        assert.ok(stepDone(start.clone().apply(`z2 U' ${a.alg} z2`), now.goal));
+        assert.deepEqual([found.alg.id, found.alg.alg, found.goal], [now.id, a.alg, now.goal], `${c.id}: recognised with the algorithm in use`);
+        assert.ok(reached(start.clone().apply(`z2 ${found.moves} z2`), now.goal));
+        // Help and picture.
+        assert.equal(caseHelp(now).chunks.map((p) => p.moves).join(' '), a.alg);
+        picks = {};
+        assert.equal(algOf(c.id), c.alg, `${c.id}: and the main one again once the pick is gone`);
+      }
+      // With the A perm in use, both corner cycles and the T perm's own case are done by one A perm from the right side.
+      picks = { 'pll-t': 'a' };
+      const full = allSets().flatMap((x) => casesOf(x));
+      for (const id of ['pll-a', 'pll-ab', 'pll-t']) {
+        const cube = new Cube().apply(`z2 ${invertAlg(full.find((c) => c.id === id && c.set === 'Full PLL').alg)} z2`), found = recognise(cube.toString());
+        assert.ok(found.alg.id === 'pll-a' && found.alg.pick === 'a' && !found.more, `${id} is recognised as headlights, done by the A perm`);
+        assert.ok(reached(cube.clone().apply(`z2 ${found.moves} z2`), 'pll-corners'));
+      }
+    } finally { useChoices(() => ({})); }
+    assert.deepEqual(learnPath(), LEARN_PATH);
+  });
+}
+
+// ---- The store: what 1.4.0 kept loads unchanged, and a pick is one small entry beside it ----
+{
+  const data = new Map(), writes = [];
+  globalThis.localStorage = {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => { writes.push(k); data.set(k, String(v)); },
+    removeItem: (k) => { writes.push(k); data.delete(k); },
+  };
+  // A 1.4.0 profile: marks, ladder progress, review dates, times and settings, all by case id.
+  const v140 = {
+    learned: ['oll-line', 'oll-h', 'pll-a', 'pll-t'],
+    ladder: { 'oll-line': { done: ['watch', 'follow', 'parts', 'names', 'picture'], names: 2, picture: 5, hands: '2026-12-30' }, 'oll-h': { done: ['watch', 'follow'], names: 0, picture: 0 }, 'pll-t': { done: ['watch'] } },
+    review: { 'oll-line': { level: 1, due: '2027-01-01', last: '2026-12-30' } },
+    daily: { day: '2026-12-30' },
+    'drill:alg-times': { 'oll-h': [2100, 1900], 'pll-a': [2500], 'pll-t': [3000] },
+    'drill:alg-opts': { sets: ['oll-2look', 'pll-2look'], learnedOnly: false, showAlg: true },
+    settings: { theme: 'dark', dailyMinutes: 5, learn: { step: 'oll', sets: { oll: 'oll-2look' } } },
+  };
+  for (const [k, v] of Object.entries(v140)) data.set(k, JSON.stringify(v));
+  const stored = () => JSON.stringify([...data.entries()].sort());
+  const before = stored();
+  const store = await import('../src/store.js');
+
+  test('store: a 1.4.0 profile loads unchanged, with every case on its main algorithm', () => {
+    assert.deepEqual(store.picks.all(), {});
+    assert.deepEqual([store.ladder.all(), store.review.all(), [...store.learned.all()], store.daily.get(), store.drills.get('alg-times', {})],
+      [v140.ladder, v140.review, v140.learned, v140.daily, v140['drill:alg-times']]);
+    const path = learnPath(), state = pathState(store.ladder.all());
+    assert.deepEqual(path, LEARN_PATH);
+    assert.deepEqual([state.hands, state.next.id, state.cases.find((x) => x.c.id === 'oll-h').state, state.cases.find((x) => x.c.id === 'pll-t').state], [1, 'oll-l', 'started', 'started']);
+    assert.deepEqual(planDay({ path, rungs: store.ladder.all(), reviews: store.review.all(), today: '2027-01-01' }).due.map((c) => c.id), ['oll-line']);
+    assert.deepEqual([writes.length, stored()], [0, before], 'reading writes nothing');
+  });
+
+  test('store: a pick is kept beside the progress, the app follows it at once, and picking the main algorithm again takes it away', () => {
+    store.picks.set('oll-h', 'fast');
+    assert.deepEqual([writes, JSON.parse(data.get('algs'))], [['algs'], { 'oll-h': 'fast' }]);
+    const h = learnPath().find((c) => c.base === 'oll-h');
+    assert.deepEqual([h.alg, keyOf(h), timesKeyOf(h)], ["R U R' U R U' R' U R U2 R'", 'oll-h~fast', 'oll-h']);
+    assert.equal(store.ladder.get(keyOf(h)), null, 'nothing practised with it yet');
+    assert.deepEqual(store.drills.get('alg-times', {})[timesKeyOf(h)], [2100, 1900], 'the times made with it before 1.4.0');
+    assert.equal(pathState(store.ladder.all()).cases.find((x) => x.c.base === 'oll-h').state, 'ahead');
+    store.ladder.set(keyOf(h), { done: ['watch'] });
+    store.picks.set('pll-t', 'a');
+    assert.deepEqual(store.picks.all(), { 'oll-h': 'fast', 'pll-t': 'a' });
+    const a = learnPath().find((c) => c.base === 'pll-t');
+    assert.ok(a.id === 'pll-a' && store.learned.all().has(a.id) && store.ladder.get(keyOf(a)) === null, 'the A perm has the learned mark it had before 1.4.0, and no practice yet');
+    assert.deepEqual(store.drills.get('alg-times', {})[timesKeyOf(a)], [2500]);
+    // Back to the main algorithms: everything of 1.4.0 is as it was, and what was practised with the other one is kept.
+    store.picks.set('oll-h', '');
+    store.picks.set('pll-t', '');
+    assert.deepEqual(store.picks.all(), {});
+    assert.deepEqual(learnPath(), LEARN_PATH);
+    assert.deepEqual(store.ladder.all(), { ...v140.ladder, 'oll-h~fast': { done: ['watch'] } });
+    for (const k of Object.keys(v140)) if (k !== 'ladder') assert.equal(data.get(k), JSON.stringify(v140[k]), `${k} untouched`);
+  });
+  useChoices(() => ({}));
+  delete globalThis.localStorage;
 }
 
 test('spoken moves: plain, prime and double turns', () => {

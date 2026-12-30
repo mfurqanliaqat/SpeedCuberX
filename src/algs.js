@@ -3,20 +3,23 @@
 
 // The 2-look cases are in the order they are best learned: each one builds on
 // the ones before it. `sub` sorts the yellow-face cases by how many yellow
-// corners are on top. `alts` are other algorithms for the same job, kept as
-// data for a later choice; an alt with an `id` is a case of the full set.
-// How to spot, hold and break down each case is in caseHelp.js.
+// corners are on top. `alts` are other algorithms for the same job, which the
+// user can pick on the Learn page (choice.js turns the pick into the case in
+// use). An alt has a `key` and a `label`; one with an `id` is another case of
+// the full set that finishes the same step, and one with `oldTimes` is the
+// algorithm the app showed for this case in earlier versions.
+// How to spot, hold and break down each case, for every algorithm, is in caseHelp.js.
 
 export const OLL_EDGES = [
-  { id: 'oll-line', name: 'Line', alg: "F R U R' U' F'" },
-  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'" },
+  { id: 'oll-line', name: 'Line', alg: "F R U R' U' F'", alts: [{ key: 'corners', alg: "R U R' U' M' U R U' r'", label: 'Keeps the corners' }] },
+  { id: 'oll-l', name: 'L shape', alg: "f R U R' U' f'", alts: [{ key: 'corners', alg: "r U R' U' M U R U' R'", label: 'Keeps the corners' }] },
   { id: 'oll-dot', name: 'Dot', alg: "F R U R' U' F' f R U R' U' f'" },
 ];
 
 export const OLL_CORNERS = [
   { id: 'oll-sune', name: 'Sune', sub: 'one', alg: "R U R' U R U2 R'" },
-  { id: 'oll-antisune', name: 'Antisune', sub: 'one', alg: "R U2 R' U' R U' R'", alts: [{ alg: "L' U' L U' L' U2 L", label: 'Left-hand mirror' }] },
-  { id: 'oll-h', name: 'H', sub: 'none', alg: "F R U R' U' R U R' U' R U R' U' F'", alts: [{ alg: "R U R' U R U' R' U R U2 R'", label: 'Faster' }] },
+  { id: 'oll-antisune', name: 'Antisune', sub: 'one', alg: "R U2 R' U' R U' R'", alts: [{ key: 'left', alg: "L' U' L U' L' U2 L", label: 'Left-hand mirror' }] },
+  { id: 'oll-h', name: 'H', sub: 'none', alg: "F R U R' U' R U R' U' R U R' U' F'", alts: [{ key: 'fast', alg: "R U R' U R U' R' U R U2 R'", label: 'Faster', oldTimes: true }] },
   { id: 'oll-pi', name: 'Pi', sub: 'none', alg: "R U2 R2 U' R2 U' R2 U2 R" },
   { id: 'oll-headlights', name: 'Headlights', sub: 'two', alg: "R2 D R' U2 R D' R' U2 R'" },
   { id: 'oll-t', name: 'T', sub: 'two', alg: "r U R' U' r' F R F'" },
@@ -26,7 +29,7 @@ export const OLL_CORNERS = [
 // Either corner algorithm puts the corners in place; the edges come after.
 export const PLL_CORNERS = [
   { id: 'pll-y', name: 'Diagonal (Y perm)', alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'" },
-  { id: 'pll-t', name: 'Headlights (T perm)', alg: "R U R' U' R' F R2 U' R' U' R U R' F'", alts: [{ id: 'pll-a', alg: "x R' U R' D2 R U' R' D2 R2 x'", label: 'Faster' }] },
+  { id: 'pll-t', name: 'Headlights (T perm)', alg: "R U R' U' R' F R2 U' R' U' R U R' F'", alts: [{ key: 'a', id: 'pll-a', name: 'Headlights (A perm)', alg: "x R' U R' D2 R U' R' D2 R2 x'", label: 'Faster' }] },
 ];
 
 export const PLL_EDGES = [

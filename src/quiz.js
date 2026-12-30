@@ -8,7 +8,8 @@
 import { Cube, invertAlg } from './cube.js';
 import { holdTurns, holdSay } from './ladder.js';
 import { caseHelp, groupHelp } from './caseHelp.js';
-import { PATH } from './path.js';
+import { learnPath } from './path.js';
+import { keyOf } from './choice.js';
 
 export const ROUND = 10; // pictures in a round
 const FEWEST = 3; // cases a round needs to be worth guessing
@@ -21,8 +22,8 @@ export const turnWords = (turn) => (turn ? holdSay(turn).replace(/\.$/, '') : 'I
  * The cases a round draws from: the ones that have been started. With fewer
  * than three of those, the first cases of the path fill it up.
  */
-export function quizPool(rungs = {}, path = PATH) {
-  const started = path.filter((c) => rungs[c.id]?.hands || rungs[c.id]?.done?.length);
+export function quizPool(rungs = {}, path = learnPath()) {
+  const started = path.filter((c) => rungs[keyOf(c)]?.hands || rungs[keyOf(c)]?.done?.length);
   return started.length >= FEWEST ? started : [...new Set([...started, ...path.slice(0, FEWEST)])];
 }
 
@@ -34,7 +35,7 @@ export function quizPool(rungs = {}, path = PATH) {
  * draw (yellow on top), `choices` the cases of the same step, and `turns` the
  * turns of the top that bring it into a hold the algorithm works from.
  */
-export function question(c, spin = 0, shift = 0, path = PATH) {
+export function question(c, spin = 0, shift = 0, path = learnPath()) {
   const moves = `${'U '.repeat(shift)}${invertAlg(c.alg)} ${'U '.repeat(spin)}`;
   return {
     c, help: caseHelp(c), spin, moves,

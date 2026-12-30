@@ -18,16 +18,22 @@
 //   from    the case or trick it is built from
 //   tip     one finger tip
 //   after   what to expect once the algorithm is done
+//   why     for a case with more than one algorithm: why pick this one, in a line
 // hold, mark, story, chunks, from, tip and after belong to one algorithm: they are
 // used only when the chunks join up to the algorithm of the case at hand, so a
 // set that solves the same case another way never gets a wrong hold. Every
 // hold and mark is checked against the cube model in test/cube.test.js.
+//
+// A second algorithm of a case (algs.js: `alts`) has its own entry in ALTS,
+// keyed by case id and alt key. It takes `spot` and `twin` from the case, which
+// are true whichever algorithm is used, unless it has its own.
 import { TRIGGERS } from './algs.js';
 
 const CASES = {
   'oll-line': {
     spot: 'Two yellow edges in a straight line through the yellow centre.',
     mark: ['U3', 'U5'],
+    why: 'The shortest, and the L, the Dot and the H are built on it. It changes the corners, so look at them only afterwards.',
     hold: 'Hold the line flat, from left to right.',
     story: 'Turn the front face to open the layer. Do the sexy move: right side up, top to the left, right side down, top to the right. Turn the front face back.',
     chunks: [['F', 'Open the front'], ["R U R' U'"], ["F'", 'Close the front']],
@@ -36,6 +42,7 @@ const CASES = {
   'oll-l': {
     spot: 'Two yellow edges next to each other, making an L with the yellow centre.',
     mark: ['U5', 'U7'],
+    why: 'The Line with one change, so there is nothing new to remember. It changes the corners, so look at them only afterwards.',
     hold: 'Hold the two yellow edges at the front and on the right.',
     story: 'The same as the Line, only the front turn takes two layers: the front face and the middle layer behind it.',
     chunks: [['f', 'Front, two layers'], ["R U R' U'"], ["f'", 'Two layers back']],
@@ -65,6 +72,7 @@ const CASES = {
     spot: 'Exactly one yellow corner on top.',
     mark: ['U2', 'F0'],
     twin: 'With the yellow corner at the back right: if the front-left corner shows its yellow to the left, it is Sune.',
+    why: 'Sune played backwards, all with the right hand.',
     hold: 'Put the yellow corner at the back right. The front-left corner then shows its yellow towards you.',
     story: 'Sune played backwards. Lift the front-right pair out, swing it away with a half turn of the top, and close the right side. Then bring it home in small steps: top to the right, right side up, top to the right, right side down.',
     chunks: [["R U2 R'", 'Pair out, half turn'], ["U' R", 'Top right, right up'], ["U' R'", 'Top right, pair in']],
@@ -74,6 +82,7 @@ const CASES = {
     spot: 'No yellow corner on top. Two opposite sides each show a pair of yellow stickers.',
     mark: ['F0', 'F2', 'B0', 'B2'],
     twin: 'Pi also has no yellow corner on top, but only one side shows a pair.',
+    why: 'The easiest to remember: the Line, with the sexy move three times.',
     hold: 'Hold the two pairs at the front and the back: one faces you, one faces away.',
     story: 'Turn the front face to open the layer. Do the sexy move three times in a row. Turn the front face back.',
     chunks: [['F', 'Open the front'], ["R U R' U'"], ["R U R' U'"], ["R U R' U'"], ["F'", 'Close the front']],
@@ -128,6 +137,7 @@ const CASES = {
     spot: 'Exactly one side has two corners of the same colour, like headlights.',
     mark: ['L0', 'L2'],
     twin: 'If every side has headlights, the corners are done already.',
+    why: 'Built from the two halves of the Diagonal, so there is little new to remember.',
     hold: 'Headlights on the left.',
     story: 'It swaps the two corners on the right. The same two halves as the Diagonal, in the other order: sexy move and sledgehammer first, then the half that ends on the front. Where they meet, two front turns cancel out and two right turns join into a half turn.',
     chunks: [["R U R' U'"], ["R' F", 'Sledgehammer, first two turns'], ["R2 U' R' U'", 'Half turn, top to the right twice'], ["R U R' F'", 'Ends on the front']],
@@ -167,6 +177,58 @@ const CASES = {
     story: 'Two pairs of edges swap: front with right, back with left. Only the middle layer and the top turn.',
     chunks: [['M2 U M2 U', 'Twice: middle half turn, top'], ["M' U2", 'Middle once, top twice'], ['M2 U2', 'Middle half turn, top twice'], ["M' U2", 'Middle once, top twice']],
     tip: 'For the middle layer, reach under the back of the cube and flick it towards you with your ring finger: once for a single turn, ring then middle finger for a half turn.',
+  },
+};
+
+const KEPT = 'The corners are just as they were. The picture shows them all yellow. On your cube they can be any way.';
+
+const ALTS = {
+  'oll-line~corners': {
+    why: 'Leaves the corners alone, so you can read the corner case before you start. Three turns longer, with a middle-layer turn.',
+    mark: ['U3', 'U5'],
+    hold: 'Hold the line flat, from left to right.',
+    story: 'Do the sexy move. Push the middle layer up at the front. Then the same four turns in another order: top to the left, right side up, top to the right, right side down. That last turn takes the middle layer back down with it.',
+    chunks: [["R U R' U'"], ["M'", 'Middle layer up'], ["U R U' r'"]],
+    from: 'The sexy move and the reverse sexy move, with a middle-layer turn between them.',
+    tip: 'For the middle layer, reach under the back of the cube and flick it towards you with your ring finger.',
+    after: KEPT,
+  },
+  'oll-l~corners': {
+    why: 'Leaves the corners alone, so you can read the corner case before you start. Three turns longer, with a middle-layer turn, and held the other way round.',
+    mark: ['U1', 'U3'],
+    hold: 'Hold the two yellow edges at the back and on the left.',
+    story: 'Do the sexy move, with the first turn of the right side taking the middle layer up with it. Bring the middle layer back down on its own. Then the same four turns in another order: top to the left, right side up, top to the right, right side down.',
+    chunks: [["r U R' U'"], ['M', 'Middle layer down'], ["U R U' R'"]],
+    from: 'The sexy move with a two-layer start, and the reverse sexy move. It is the Line that keeps the corners, played backwards.',
+    tip: 'A small letter means two layers. For the small r, grip the right side and the layer next to it together.',
+    after: KEPT,
+  },
+  'oll-antisune~left': {
+    why: 'The same moves as Sune, done with the left hand. Nothing new to remember, but your left hand has to learn them.',
+    mark: ['U8', 'F0'],
+    twin: 'With the yellow corner at the front right: if the front-left corner shows its yellow to the left, it is Sune.',
+    hold: 'Put the yellow corner at the front right. The front-left corner then shows its yellow towards you.',
+    story: 'Sune in a mirror. Lift the front-left pair (the corner and edge below the top layer) out of its slot and park it on top. Turn the top once more, lift the left side again, swing the pair back over its slot with a half turn of the top, and drop it in.',
+    chunks: [["L' U' L", 'Pair out'], ["U' L'", 'Top on, left up'], ['U2 L', 'Half turn, pair in']],
+    from: 'Sune, mirrored: left for right, and every turn of the top the other way.',
+    tip: 'Do the half turn of the top as a double flick with the left hand: index finger, then middle finger.',
+  },
+  'oll-h~fast': {
+    why: 'Three turns shorter, and only the right side and the top turn. A little harder to remember.',
+    mark: ['L0', 'L2', 'R0', 'R2'],
+    hold: 'Hold the two pairs on the left and on the right.',
+    story: 'Only the right side and the top turn. Start like Sune: lift the front-right pair out and turn the top once more. Then four extra turns: right side up, top to the right, right side down, top to the left. Finish like Sune: right side up, top half round, right side down.',
+    chunks: [["R U R' U", 'Sune, first four turns'], ["R U' R' U", 'Four extra turns'], ["R U2 R'", 'Sune, last three turns']],
+    from: 'Sune, with four extra turns in the middle.',
+    tip: 'Your right hand stays on the right side from start to finish. Do the half turn of the top as a double flick: index finger, then middle finger.',
+  },
+  'pll-t~a': {
+    why: 'Five turns shorter, and the edges stay where they are. It starts by tilting the whole cube, and it is not built from moves you know.',
+    mark: ['B0', 'B2'],
+    hold: 'Headlights at the back.',
+    story: 'It moves three corners round and leaves the front-left one alone: front right goes to the back left, back left to the back right, back right to the front right. First tilt the whole cube away from you, so that the front becomes the top. Then only the right side turns, with one turn of the new top and a half turn of the new bottom in between, each done twice. Tilt the cube back at the end.',
+    chunks: [["x R' U R'", 'Tilt, down, top left, down'], ['D2', 'Bottom half round'], ["R U' R'", 'Up, top right, down'], ['D2', 'Bottom half round'], ["R2 x'", 'Half turn, tilt back']],
+    tip: 'The x means: tilt the whole cube away from you. Keep it tilted until the last turn is done.',
   },
 };
 
@@ -304,6 +366,22 @@ export function trickName(moves) {
 /** The texts for a group of cases (as methods.js lists it): { tell, subs, spot, when, tips }. */
 export const groupHelp = (g) => GROUPS[g.id] ?? GROUPS[g.title] ?? {};
 
+/** The texts written for the algorithm in use: the case's own, or those of the alternative that was picked. */
+function textsOf(c) {
+  if (!c.pick) return CASES[c.id] ?? {};
+  const base = CASES[c.base] ?? {};
+  return { spot: base.spot, twin: base.twin, ...ALTS[`${c.base}~${c.pick}`] };
+}
+
+/**
+ * The algorithms a case offers, each with its label and why to pick it; `on`
+ * marks the one in use. Null for a case with nothing to pick.
+ */
+export function algChoices(c) {
+  if (!c.options) return null;
+  return c.options.map((o) => ({ ...o, on: o.pick === c.pick, why: (o.pick ? ALTS[`${c.base}~${o.pick}`] : CASES[c.base])?.why ?? '' }));
+}
+
 /**
  * Help for one case (as casesOf gives it: with kind, goal and group).
  * `story`, `chunks` ([{ moves, name, trick }], trick being the id of the finger trick a part is), `from`, `tip`, `after` and `mark` are
@@ -312,7 +390,7 @@ export const groupHelp = (g) => GROUPS[g.id] ?? GROUPS[g.title] ?? {};
  * @returns {{spot: string, hold: string, when: string, tips: string[], tricks: object[], turns: number, own: boolean}}
  */
 export function caseHelp(c) {
-  const own = CASES[c.id] ?? {}, group = GROUPS[c.groupId] ?? GROUPS[c.group] ?? {}, kind = KIND[c.kind] ?? KIND.oll;
+  const own = textsOf(c), group = GROUPS[c.groupId] ?? GROUPS[c.group] ?? {}, kind = KIND[c.kind] ?? KIND.oll;
   const fits = !!own.chunks && own.chunks.map(([moves]) => moves).join(' ') === c.alg;
   const turns = c.alg.split(/\s+/).filter((m) => m && !/^[xyz]/.test(m)).length;
   const tips = [...(own.spot ? [] : group.tips ?? []), ...kind.tips];
